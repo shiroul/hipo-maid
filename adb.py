@@ -47,9 +47,15 @@ class Adb:
     def key_back(self):
         _run(self._argv("shell", "input", "keyevent", "4"))
 
+    def wake(self):
+        """Keep screen on while plugged in, wake it, dismiss any screensaver."""
+        _run(self._argv("shell", "svc", "power", "stayon", "usb"))
+        _run(self._argv("shell", "input", "keyevent", "224"))  # WAKEUP
+        _run(self._argv("shell", "input", "tap", "720", "360"))  # 'tap to return'
+
     def screencap(self):
         raw = _run(self._argv("exec-out", "screencap", "-p"))
-        img = cv2.imdecode(np.frombuffer(raw, cv2.IMREAD_COLOR), cv2.IMREAD_COLOR)
+        img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise AdbError("screencap returned undecodable data")
         if img.shape[1] != 1600:

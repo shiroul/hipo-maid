@@ -1,0 +1,48 @@
+from enum import Enum
+
+import cv2
+
+import config
+
+FRAMES = config.FRAMES_DIR
+ANCHOR_DIR = config.ANCHOR_DIR
+THRESHOLD = 0.80  # final scores see tests/test_screen.py — keep >= 0.75 floor per plan
+
+class ScreenState(Enum):
+    UNKNOWN = 0
+    SPLASH = 1
+    LOGIN_FORM = 2
+    GOOGLE_POPUP = 3
+    SERVER_SELECT = 4
+    CHAR_SELECT = 5
+    LOADING = 6
+    IN_GAME = 7
+
+_ANCHOR_FILES = {
+    ScreenState.LOGIN_FORM: "login_form.png",
+    ScreenState.GOOGLE_POPUP: "google_popup.png",
+    ScreenState.SERVER_SELECT: "server_select.png",
+    ScreenState.CHAR_SELECT: "char_select.png",
+    ScreenState.LOADING: "loading.png",
+    ScreenState.IN_GAME: "ingame.png",
+}
+
+def load_anchors():
+    return {state: cv2.imread(str(ANCHOR_DIR / name), cv2.IMREAD_GRAYSCALE)
+            for state, name in _ANCHOR_FILES.items()}
+
+def detect(img, anchors=None):
+    """Classify a 1600x720 BGR frame into a ScreenState via best template match."""
+    if anchors is None:
+        anchors = load_anchors()
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+    best_state, best_score = ScreenState.UNKNOWN, 0.0
+    for state, tmpl in anchors.items():
+        if tmpl is None or gray.shape[0] < tmpl.shape[0] or gray.shape[1] < tmpl.shape[1]:
+            continue
+        score = cv2.matchTemplate(gray, tmpl, cv2.TM_CCOEFF_NORMED).max()
+        if score > best_score:
+            best_state, best_score = state, score
+    if best_score < THRESHOLD:
+        return ScreenState.UNKNOWN
+    return best_state

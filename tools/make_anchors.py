@@ -16,7 +16,7 @@ CROPS = {
     "key_charselect_295.jpg": (50, 55, 330, 270, "char_select.png"),
     "key_google_popup_real.jpg": (110, 340, 1520, 560, "google_popup.png"),
     "key_loading2.jpg": (300, 150, 850, 600, "loading.png"),  # shrunk: bubble zone overlap
-    "key_ingame_final.jpg": (1350, 10, 1590, 140, "ingame.png"),
+    "ig_312.jpg": (1430, 55, 1525, 145, "ingame.png"),  # opaque minimap side buttons; earlier source was a black fade-in frame
 }
 
 def main():

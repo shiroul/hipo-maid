@@ -1,0 +1,34 @@
+import cv2
+import screen
+from pathlib import Path
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+def load(name):
+    return cv2.imread(str(FIXTURES / name))
+
+def test_login_form():
+    assert screen.detect(load("key_form_filled.jpg")) == screen.ScreenState.LOGIN_FORM
+
+def test_login_form_variant_not_anchor_source():
+    # fm_2885.jpg: same login form, different password length — must not rely on self-match
+    assert screen.detect(load("fm_2885.jpg")) == screen.ScreenState.LOGIN_FORM
+
+def test_server_select():
+    assert screen.detect(load("key_confirm_293.jpg")) == screen.ScreenState.SERVER_SELECT
+
+def test_char_select():
+    assert screen.detect(load("key_charselect_295.jpg")) == screen.ScreenState.CHAR_SELECT
+
+def test_loading():
+    assert screen.detect(load("key_loading2.jpg")) == screen.ScreenState.LOADING
+
+def test_ingame():
+    assert screen.detect(load("ig_312.jpg")) == screen.ScreenState.IN_GAME
+
+def test_ingame_live_frame():
+    # live_now2.jpg: real device screencap, different camera/terrain than the anchor source
+    assert screen.detect(load("live_now2.jpg")) == screen.ScreenState.IN_GAME
+
+def test_google_popup():
+    assert screen.detect(load("key_google_popup_real.jpg")) == screen.ScreenState.GOOGLE_POPUP

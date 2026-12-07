@@ -57,3 +57,29 @@ def test_error_on_nonzero(monkeypatch):
 def test_text_rejects_spaces():
     with pytest.raises(adb.AdbError):
         adb.Adb("SER1").text("has space")
+
+def test_wake_argv(monkeypatch):
+    calls = []
+    def _run(argv, **kw):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout=b"", stderr=b"")
+    monkeypatch.setattr(adb.subprocess, "run", _run)
+    adb.Adb("SER1").wake()
+    assert ["adb", "-s", "SER1", "shell", "svc", "power", "stayon", "usb"] in calls
+    assert ["adb", "-s", "SER1", "shell", "input", "keyevent", "224"] in calls
+    assert ["adb", "-s", "SER1", "shell", "input", "tap", "720", "360"] in calls
+
+def test_screencap_decodes_png(monkeypatch):
+    import cv2
+    import numpy as np
+    sample = np.full((720, 1600, 3), 127, dtype=np.uint8)
+    ok, buf = cv2.imencode(".png", sample)
+    assert ok
+    monkeypatch.setattr(adb.subprocess, "run", fake_run_bytes(buf.tobytes()))
+    img = adb.Adb("SER1").screencap()
+    assert img.shape == (720, 1600, 3)
+
+def fake_run_bytes(raw):
+    def _run(argv, **kw):
+        return subprocess.CompletedProcess(argv, 0, stdout=raw, stderr=b"")
+    return _run
