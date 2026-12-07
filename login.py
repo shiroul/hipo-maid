@@ -1,0 +1,47 @@
+import time
+from collections import namedtuple
+
+import screen
+
+LoginResult = namedtuple("LoginResult", "ok state message")
+
+# 1600x720 device coords, from recordings/frames captures
+POS_ID_FIELD = (800, 470)
+POS_PW_FIELD = (800, 511)
+POS_LOGIN_BTN = (802, 643)
+POS_GOOGLE_NEVER = (1238, 641)  # from gp_2915.jpg; plan's (1370,280) was a mosaic misread
+POS_SERVER_CONFIRM = (646, 658)
+POS_CHAR_START = (1163, 638)
+
+def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=90.0):
+    """Drive the game from any state to in-game. Returns LoginResult."""
+    start = time.monotonic()
+    typed = False
+    login_retried = False
+    state = screen.ScreenState.UNKNOWN
+    while time.monotonic() - start < timeout:
+        state = detect(dev.screencap())
+        if state == screen.ScreenState.IN_GAME:
+            return LoginResult(True, state, "in game")
+        if state == screen.ScreenState.LOGIN_FORM:
+            if not typed:
+                dev.tap(*POS_ID_FIELD)
+                dev.text(username)
+                dev.tap(*POS_PW_FIELD)
+                dev.text(password)
+                dev.tap(*POS_LOGIN_BTN)
+                typed = True
+            elif not login_retried:
+                dev.tap(*POS_LOGIN_BTN)
+                login_retried = True
+            else:
+                return LoginResult(False, state, "stuck on login form after typing")
+        elif state == screen.ScreenState.GOOGLE_POPUP:
+            dev.tap(*POS_GOOGLE_NEVER)
+        elif state == screen.ScreenState.SERVER_SELECT:
+            dev.tap(*POS_SERVER_CONFIRM)
+        elif state == screen.ScreenState.CHAR_SELECT:
+            dev.tap(*POS_CHAR_START)
+        # LOADING / UNKNOWN / SPLASH: wait for the next poll
+        time.sleep(poll_delay)
+    return LoginResult(False, state, f"login stuck at {state.name}")
