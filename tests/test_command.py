@@ -10,9 +10,12 @@ import screen
 class FakeDev:
     def __init__(self, wake_error=None):
         self.wake_error = wake_error
+        self.calls = []
     def wake(self):
         if self.wake_error:
             raise self.wake_error
+    def start_app(self, pkg):
+        self.calls.append(("start_app", pkg))
     def screencap(self):
         return np.full((720, 1600, 3), 127, dtype=np.uint8)
 
@@ -40,11 +43,13 @@ def test_device_not_connected(tmp_path, monkeypatch):
 
 def test_success_reply(tmp_path, monkeypatch):
     conn = seed(tmp_path)
+    holder = {}
     monkeypatch.setattr(main.adb, "list_devices", lambda: ["SER1"])
-    monkeypatch.setattr(main.adb, "Adb", lambda serial: FakeDev())
+    monkeypatch.setattr(main.adb, "Adb", lambda serial: holder.setdefault("dev", FakeDev()))
     monkeypatch.setattr(main.login, "run", lambda dev, u, p, **kw: login_result(True))
     msg, shot = main.handle_login("test1", conn)
     assert "in game" in msg.lower() and shot is not None and shot[:4] == b"\x89PNG"
+    assert ("start_app", "com.valthera.rohan") in holder["dev"].calls
 
 def test_login_failure_reply(tmp_path, monkeypatch):
     conn = seed(tmp_path)

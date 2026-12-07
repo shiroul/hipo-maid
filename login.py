@@ -18,6 +18,7 @@ def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=9
     start = time.monotonic()
     typed = False
     login_retried = False
+    tapped_state = None  # tap once per state entry; slow transitions otherwise
     state = screen.ScreenState.UNKNOWN
     while time.monotonic() - start < timeout:
         state = detect(dev.screencap())
@@ -37,11 +38,17 @@ def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=9
             else:
                 return LoginResult(False, state, "stuck on login form after typing")
         elif state == screen.ScreenState.GOOGLE_POPUP:
-            dev.tap(*POS_GOOGLE_NEVER)
+            if tapped_state != state:
+                dev.tap(*POS_GOOGLE_NEVER)
+                tapped_state = state
         elif state == screen.ScreenState.SERVER_SELECT:
-            dev.tap(*POS_SERVER_CONFIRM)
+            if tapped_state != state:
+                dev.tap(*POS_SERVER_CONFIRM)
+                tapped_state = state
         elif state == screen.ScreenState.CHAR_SELECT:
-            dev.tap(*POS_CHAR_START)
+            if tapped_state != state:
+                dev.tap(*POS_CHAR_START)
+                tapped_state = state
         # LOADING / UNKNOWN / SPLASH: wait for the next poll
         time.sleep(poll_delay)
     return LoginResult(False, state, f"login stuck at {state.name}")

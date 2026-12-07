@@ -61,6 +61,18 @@ def test_unknown_then_form_still_logs_in():
     r = login.run(dev, "u", "p", detect=d, poll_delay=0.01)
     assert r.ok
 
+def test_repeat_state_taps_once():
+    # slow transition: SERVER_SELECT seen twice must produce ONE confirm tap,
+    # never a second tap that would land on the next screen's UI
+    dev = FakeDev()
+    d = seq(screen.ScreenState.SERVER_SELECT, screen.ScreenState.SERVER_SELECT,
+            screen.ScreenState.CHAR_SELECT, screen.ScreenState.LOADING,
+            screen.ScreenState.IN_GAME)
+    r = login.run(dev, "u", "p", detect=d, poll_delay=0.01)
+    assert r.ok
+    assert dev.actions.count(("tap", *login.POS_SERVER_CONFIRM)) == 1
+    assert dev.actions.count(("tap", *login.POS_CHAR_START)) == 1
+
 def test_stuck_on_form_fails_after_retype_guard():
     dev = FakeDev()
     d = seq(screen.ScreenState.LOGIN_FORM, screen.ScreenState.LOGIN_FORM,

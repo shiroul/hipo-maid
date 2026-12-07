@@ -1,4 +1,5 @@
 import subprocess
+import time
 
 import cv2
 import numpy as np
@@ -11,8 +12,8 @@ class AdbError(Exception):
 def _run(argv):
     try:
         p = subprocess.run(argv, capture_output=True, timeout=TIMEOUT)
-    except subprocess.TimeoutExpired as e:
-        raise AdbError(f"adb timed out: {' '.join(argv)}") from e
+    except (subprocess.TimeoutExpired, OSError) as e:
+        raise AdbError(f"adb error: {' '.join(argv)}: {e}") from e
     if p.returncode != 0:
         raise AdbError(f"adb failed ({p.returncode}): {p.stderr.decode(errors='replace').strip()}")
     return p.stdout
@@ -48,18 +49,24 @@ class Adb:
         _run(self._argv("shell", "input", "keyevent", "4"))
 
     def wake(self):
-        """Keep screen on while plugged in, wake it, dismiss any screensaver."""
+        """Keep screen on while plugged in. If asleep: wake + dismiss screensaver.
+        Never taps into the game world on an already-awake device."""
         _run(self._argv("shell", "svc", "power", "stayon", "usb"))
-        _run(self._argv("shell", "input", "keyevent", "224"))  # WAKEUP
-        _run(self._argv("shell", "input", "tap", "720", "360"))  # 'tap to return'
+        power = _run(self._argv("shell", "dumpsys", "power")).decode(errors="replace")
+        if "mWakefulness=Awake" not in power:
+            _run(self._argv("shell", "input", "keyevent", "224"))  # WAKEUP
+            time.sleep(1.0)  # let the screen come up before dismissing
+            _run(self._argv("shell", "input", "tap", "720", "360"))  # 'tap to return'
 
     def screencap(self):
         raw = _run(self._argv("exec-out", "screencap", "-p"))
         img = cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise AdbError("screencap returned undecodable data")
+        if img.shape[0] == 1600 and img.shape[1] == 720:
+            img = cv2.rotate(img, cv2.ROTATE_90_CLOCKWISE)  # portrait home screen
         if img.shape[1] != 1600:
-            raise AdbError("expected 1600-wide screen, got %d" % img.shape[1])
+            raise AdbError("expected 1600-wide screen, got %dx%d" % (img.shape[1], img.shape[0]))
         return img
 
     def install(self, apk_path):

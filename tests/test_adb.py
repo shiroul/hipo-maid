@@ -58,21 +58,51 @@ def test_text_rejects_spaces():
     with pytest.raises(adb.AdbError):
         adb.Adb("SER1").text("has space")
 
-def test_wake_argv(monkeypatch):
+def make_wake_seer(monkeypatch, wakefulness):
     calls = []
     def _run(argv, **kw):
         calls.append(argv)
-        return subprocess.CompletedProcess(argv, 0, stdout=b"", stderr=b"")
+        out = b"mWakefulness=%s" % wakefulness.encode() if "dumpsys" in argv else b""
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr=b"")
     monkeypatch.setattr(adb.subprocess, "run", _run)
+    return calls
+
+def test_wake_taps_when_screen_off(monkeypatch):
+    calls = make_wake_seer(monkeypatch, "Asleep")
     adb.Adb("SER1").wake()
     assert ["adb", "-s", "SER1", "shell", "svc", "power", "stayon", "usb"] in calls
     assert ["adb", "-s", "SER1", "shell", "input", "keyevent", "224"] in calls
     assert ["adb", "-s", "SER1", "shell", "input", "tap", "720", "360"] in calls
 
+def test_wake_does_not_tap_when_screen_on(monkeypatch):
+    calls = make_wake_seer(monkeypatch, "Awake")
+    adb.Adb("SER1").wake()
+    assert ["adb", "-s", "SER1", "shell", "svc", "power", "stayon", "usb"] in calls
+    assert not any("keyevent" in c for c in calls), "no keyevent when already awake"
+    assert not any("tap" in " ".join(c) for c in calls), "no blind tap into the game world"
+
+def test_missing_adb_binary_raises_adberror(monkeypatch):
+    def _run(argv, **kw):
+        raise FileNotFoundError(2, "adb not found")
+    monkeypatch.setattr(adb.subprocess, "run", _run)
+    with pytest.raises(adb.AdbError):
+        adb.Adb("SER1").tap(1, 2)
+
 def test_screencap_decodes_png(monkeypatch):
     import cv2
     import numpy as np
     sample = np.full((720, 1600, 3), 127, dtype=np.uint8)
+    ok, buf = cv2.imencode(".png", sample)
+    assert ok
+    monkeypatch.setattr(adb.subprocess, "run", fake_run_bytes(buf.tobytes()))
+    img = adb.Adb("SER1").screencap()
+    assert img.shape == (720, 1600, 3)
+
+def test_screencap_rotates_portrait(monkeypatch):
+    # home screen portrait (game closed) captures 720x1600 — normalize to landscape
+    import cv2
+    import numpy as np
+    sample = np.full((1600, 720, 3), 127, dtype=np.uint8)
     ok, buf = cv2.imencode(".png", sample)
     assert ok
     monkeypatch.setattr(adb.subprocess, "run", fake_run_bytes(buf.tobytes()))

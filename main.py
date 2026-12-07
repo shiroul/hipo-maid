@@ -10,6 +10,8 @@ import config
 import db
 import login
 
+GAME_PKG = "com.valthera.rohan"
+
 
 def handle_login(device_name, conn):
     """Log one device in. Returns (message, png_bytes | None). No discord objects."""
@@ -22,6 +24,7 @@ def handle_login(device_name, conn):
             return f"{device_name}: device {d['serial']} not connected", None
         dev = adb.Adb(d["serial"])
         dev.wake()
+        dev.start_app(GAME_PKG)
         r = login.run(dev, d["username"], d["password"])
         ok, png_bytes = cv2.imencode(".png", dev.screencap())
         tag = "" if r.ok else " — LOGIN FAILED"
