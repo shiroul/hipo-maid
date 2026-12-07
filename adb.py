@@ -77,8 +77,13 @@ class Adb:
         return f"package:{pkg}" in out
 
     def start_app(self, pkg):
-        _run(self._argv("shell", "monkey", "-p", pkg,
-                        "-c", "android.intent.category.LAUNCHER", "1"))
+        # monkey hangs on this device; resolve the launcher activity and am start it
+        out = _run(self._argv("shell", "cmd", "package", "resolve-activity",
+                              "--brief", "-c", "android.intent.category.LAUNCHER", pkg)).decode()
+        component = out.strip().splitlines()[-1] if out.strip() else ""
+        if "/" not in component:
+            raise AdbError(f"no launcher activity found for {pkg}: {component!r}")
+        _run(self._argv("shell", "am", "start", "-n", component))
 
     def stop_app(self, pkg):
         _run(self._argv("shell", "am", "force-stop", pkg))

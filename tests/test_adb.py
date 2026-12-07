@@ -26,11 +26,15 @@ def test_text_argv(monkeypatch):
     assert seen["argv"] == ["adb", "-s", "SER1", "shell", "input", "text", "hi"]
 
 def test_start_app_argv(monkeypatch):
-    seen = make_seer(monkeypatch)
+    calls = []
+    def _run(argv, **kw):
+        calls.append(argv)
+        out = b"com.valthera.rohan/.MainActivity\n" if "resolve-activity" in argv else b"Starting: Intent\n"
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr=b"")
+    monkeypatch.setattr(adb.subprocess, "run", _run)
     adb.Adb("SER1").start_app("com.valthera.rohan")
-    assert seen["argv"] == ["adb", "-s", "SER1", "shell", "monkey",
-                            "-p", "com.valthera.rohan",
-                            "-c", "android.intent.category.LAUNCHER", "1"]
+    assert ["adb", "-s", "SER1", "shell", "am", "start", "-n",
+            "com.valthera.rohan/.MainActivity"] in calls
 
 def test_stop_app_argv(monkeypatch):
     seen = make_seer(monkeypatch)
