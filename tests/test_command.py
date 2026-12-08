@@ -2,6 +2,7 @@ import numpy as np
 
 import adb
 import db
+import goto
 import login
 import main
 import screen
@@ -18,6 +19,8 @@ class FakeDev:
         self.calls.append(("start_app", pkg))
     def screencap(self):
         return np.full((720, 1600, 3), 127, dtype=np.uint8)
+    def tap(self, x, y):
+        self.calls.append(("tap", x, y))
 
 def login_result(ok):
     return login.LoginResult(ok, screen.ScreenState.IN_GAME if ok else screen.ScreenState.LOADING,
@@ -66,3 +69,50 @@ def test_adb_error_reply(tmp_path, monkeypatch):
                         lambda serial: FakeDev(wake_error=adb.AdbError("device dropped")))
     msg, shot = main.handle_login("test1", conn)
     assert "adb error" in msg.lower() and shot is None
+
+def seed_place(tmp_path):
+    conn = seed(tmp_path)
+    db.upsert_place(conn, "einhoren", 700, 400)
+    return conn
+
+def test_goto_unknown_place(tmp_path, monkeypatch):
+    conn = seed_place(tmp_path)
+    monkeypatch.setattr(main.adb, "list_devices", lambda: ["SER1"])
+    monkeypatch.setattr(main.adb, "Adb", lambda serial: FakeDev())
+    msg, shot = main.handle_goto("ghost", "test1", conn)
+    assert "ghost" in msg and "einhoren" in msg and shot is None
+
+def test_goto_success(tmp_path, monkeypatch):
+    conn = seed_place(tmp_path)
+    holder = {}
+    monkeypatch.setattr(main.adb, "list_devices", lambda: ["SER1"])
+    monkeypatch.setattr(main.adb, "Adb", lambda serial: holder.setdefault("dev", FakeDev()))
+    monkeypatch.setattr(main.screen, "detect",
+                        lambda img: screen.ScreenState.IN_GAME)
+    monkeypatch.setattr(main.goto, "run",
+                        lambda dev, x, y, **kw: goto.GotoResult(True, screen.ScreenState.IN_GAME, "moved"))
+    msg, shot = main.handle_goto("einhoren", "test1", conn)
+    assert "moved" in msg.lower() and shot is not None
+
+def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
+    conn = seed_place(tmp_path)
+    holder = {}
+    monkeypatch.setattr(main.adb, "list_devices", lambda: ["SER1"])
+    monkeypatch.setattr(main.adb, "Adb", lambda serial: holder.setdefault("dev", FakeDev()))
+    monkeypatch.setattr(main.screen, "detect",
+                        lambda img: screen.ScreenState.LOGIN_FORM)
+    monkeypatch.setattr(main.login, "run",
+                        lambda dev, u, p, **kw: login.LoginResult(True, screen.ScreenState.IN_GAME, "in game"))
+    goto_calls = []
+    monkeypatch.setattr(main.goto, "run",
+                        lambda dev, x, y, **kw: goto_calls.append((x, y)) or
+                        goto.GotoResult(True, screen.ScreenState.IN_GAME, "moved"))
+    msg, shot = main.handle_goto("einhoren", "test1", conn)
+    assert "moved" in msg.lower()
+    assert goto_calls == [(700, 400)]
+    assert holder["dev"].calls.count(("start_app", "com.valthera.rohan")) == 1
+
+def test_goto_unknown_device(tmp_path):
+    conn = seed_place(tmp_path)
+    msg, shot = main.handle_goto("einhoren", "ghost", conn)
+    assert "ghost" in msg and shot is None
