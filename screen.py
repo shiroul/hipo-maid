@@ -50,6 +50,13 @@ def detect(img, anchors=None):
         if cv2.matchTemplate(gray, saver, cv2.TM_CCOEFF_NORMED).max() >= THRESHOLD:
             return ScreenState.SCREEN_SAVER
 
+    # WORLD_MAP before IN_GAME: the minimap ring stays visible above the map
+    # overlay, so the IN_GAME anchor matches too — the title strip decides.
+    wmap = anchors.get(ScreenState.WORLD_MAP)
+    if wmap is not None and gray.shape[0] >= wmap.shape[0] and gray.shape[1] >= wmap.shape[1]:
+        if cv2.matchTemplate(gray, wmap, cv2.TM_CCOEFF_NORMED).max() >= THRESHOLD:
+            return ScreenState.WORLD_MAP
+
     best_state, best_score = ScreenState.UNKNOWN, 0.0
     for state, tmpl in anchors.items():
         if state == ScreenState.SCREEN_SAVER:

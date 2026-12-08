@@ -52,3 +52,7 @@ def test_screensaver():
 
 def test_ingame_not_screensaver():
     assert screen.detect(load("ig_312.jpg")) != screen.ScreenState.SCREEN_SAVER
+
+def test_world_map_today_ring_visible():
+    # worldmap_today.jpg: map open AND minimap ring visible — map must win, not IN_GAME
+    assert screen.detect(load("worldmap_today.jpg")) == screen.ScreenState.WORLD_MAP
