@@ -42,6 +42,12 @@ def test_stop_app_argv(monkeypatch):
     assert seen["argv"] == ["adb", "-s", "SER1", "shell", "am",
                             "force-stop", "com.valthera.rohan"]
 
+def test_swipe_argv(monkeypatch):
+    seen = make_seer(monkeypatch)
+    adb.Adb("SER1").swipe(100, 200, 300, 400, 2000)
+    assert seen["argv"] == ["adb", "-s", "SER1", "shell", "input", "swipe",
+                            "100", "200", "300", "400", "2000"]
+
 def test_is_installed(monkeypatch):
     monkeypatch.setattr(adb.subprocess, "run",
                         fake_run("package:com.valthera.rohan\npackage:com.other"))

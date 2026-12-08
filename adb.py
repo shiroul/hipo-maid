@@ -45,6 +45,10 @@ class Adb:
             raise AdbError("input text supports alnum only, got: %r" % s)
         _run(self._argv("shell", "input", "text", s))
 
+    def swipe(self, x1, y1, x2, y2, ms):
+        _run(self._argv("shell", "input", "swipe",
+                        str(x1), str(y1), str(x2), str(y2), str(ms)))
+
     def key_back(self):
         _run(self._argv("shell", "input", "keyevent", "4"))
 
