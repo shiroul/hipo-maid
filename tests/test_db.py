@@ -45,3 +45,25 @@ def test_list_place_names(tmp_path):
     db.upsert_place(conn, "b", 1, 2)
     db.upsert_place(conn, "a", 3, 4)
     assert db.list_places(conn) == [{"name": "a"}, {"name": "b"}]
+
+def test_route_roundtrip(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    steps = [{"dir": "right", "secs": 2.0}, {"dir": "up", "secs": 1.5}]
+    db.upsert_route(conn, "farm1", steps)
+    assert db.get_route(conn, "farm1") == {"name": "farm1", "steps": steps}
+
+def test_route_upsert_overwrites(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_route(conn, "farm1", [{"dir": "right", "secs": 2.0}])
+    db.upsert_route(conn, "farm1", [{"dir": "up", "secs": 3.0}])
+    assert db.get_route(conn, "farm1")["steps"] == [{"dir": "up", "secs": 3.0}]
+
+def test_get_unknown_route_returns_none(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    assert db.get_route(conn, "nope") is None
+
+def test_list_route_names(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_route(conn, "b", [])
+    db.upsert_route(conn, "a", [])
+    assert db.list_routes(conn) == [{"name": "a"}, {"name": "b"}]

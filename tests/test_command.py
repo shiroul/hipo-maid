@@ -72,7 +72,7 @@ def test_adb_error_reply(tmp_path, monkeypatch):
 
 def seed_place(tmp_path):
     conn = seed(tmp_path)
-    db.upsert_place(conn, "einhoren", 700, 400)
+    db.upsert_route(conn, "einhoren", [{"dir": "right", "secs": 2.0}])
     return conn
 
 def test_goto_unknown_place(tmp_path, monkeypatch):
@@ -89,10 +89,10 @@ def test_goto_success(tmp_path, monkeypatch):
     monkeypatch.setattr(main.adb, "Adb", lambda serial: holder.setdefault("dev", FakeDev()))
     monkeypatch.setattr(main.screen, "detect",
                         lambda img: screen.ScreenState.IN_GAME)
-    monkeypatch.setattr(main.goto, "run",
-                        lambda dev, x, y, **kw: goto.GotoResult(True, screen.ScreenState.IN_GAME, "moved"))
+    monkeypatch.setattr(main.goto, "run_route",
+                        lambda dev, steps, ck, **kw: goto.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
     msg, shot = main.handle_goto("einhoren", "test1", conn)
-    assert "moved" in msg.lower() and shot is not None
+    assert "route complete" in msg.lower() and shot is not None
 
 def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
     conn = seed_place(tmp_path)
@@ -103,13 +103,13 @@ def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
                         lambda img: screen.ScreenState.LOGIN_FORM)
     monkeypatch.setattr(main.login, "run",
                         lambda dev, u, p, **kw: login.LoginResult(True, screen.ScreenState.IN_GAME, "in game"))
-    goto_calls = []
-    monkeypatch.setattr(main.goto, "run",
-                        lambda dev, x, y, **kw: goto_calls.append((x, y)) or
-                        goto.GotoResult(True, screen.ScreenState.IN_GAME, "moved"))
+    route_calls = []
+    monkeypatch.setattr(main.goto, "run_route",
+                        lambda dev, steps, ck, **kw: route_calls.append((steps, ck)) or
+                        goto.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
     msg, shot = main.handle_goto("einhoren", "test1", conn)
-    assert "moved" in msg.lower()
-    assert goto_calls == [(700, 400)]
+    assert "route complete" in msg.lower()
+    assert route_calls[0][0] == [{"dir": "right", "secs": 2.0}]
     assert holder["dev"].calls.count(("start_app", "com.valthera.rohan")) == 1
 
 def test_goto_unknown_device(tmp_path):

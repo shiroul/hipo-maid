@@ -43,16 +43,16 @@ def handle_login(device_name, conn):
         return f"{device_name}: adb error: {e}", None
 
 
-def handle_goto(place, device_name, conn, walk_seconds=45.0):
-    """Move one device's character to a recorded place. Returns (message, png | None)."""
+def handle_goto(place, device_name, conn):
+    """Move one device's character along a recorded route. Returns (message, png | None)."""
     try:
         d, err = _resolve_device(device_name, conn)
         if err:
             return err, None
-        p = db.get_place(conn, place)
-        if p is None:
-            known = ", ".join(x["name"] for x in db.list_places(conn)) or "none"
-            return f"unknown place {place} (known: {known})", None
+        route = db.get_route(conn, place)
+        if route is None:
+            known = ", ".join(x["name"] for x in db.list_routes(conn)) or "none"
+            return f"unknown place {place} (known routes: {known})", None
         dev = adb.Adb(d["serial"])
         dev.wake()
         dev.start_app(GAME_PKG)
@@ -62,8 +62,8 @@ def handle_goto(place, device_name, conn, walk_seconds=45.0):
             if not r.ok:
                 ok, png_bytes = cv2.imencode(".png", dev.screencap())
                 return f"{device_name}: login failed before goto ({r.message})", png_bytes.tobytes()
-        r = goto.run(dev, p["map_x"], p["map_y"], detect=screen.detect,
-                     walk_seconds=walk_seconds)
+        r = goto.run_route(dev, route["steps"], config.ROUTES_DIR / place,
+                           detect=screen.detect)
         ok, png_bytes = cv2.imencode(".png", dev.screencap())
         tag = "" if r.ok else " — GOTO FAILED"
         return f"{device_name}: {r.message}{tag}", png_bytes.tobytes()
@@ -115,9 +115,8 @@ async def devices_cmd(interaction: discord.Interaction):
              for d in db.list_devices(conn)]
     await interaction.response.send_message("\n".join(lines) or "no devices registered")
 
-@bot.tree.command(name="goto", description="Walk a device's character to a recorded place")
-async def goto_cmd(interaction: discord.Interaction, place: str,
-                   device: str = None, walk_seconds: int = 60):
+@bot.tree.command(name="goto", description="Walk a device's character along a recorded route")
+async def goto_cmd(interaction: discord.Interaction, place: str, device: str = None):
     await interaction.response.defer()
     conn = db.init(config.DB_PATH)
     names = [device] if device else [x["name"] for x in db.list_devices(conn)]
@@ -129,7 +128,7 @@ async def goto_cmd(interaction: discord.Interaction, place: str,
         d = db.get_device(conn, name)
         lock = bot.locks.setdefault(d["serial"], asyncio.Lock())
         async with lock:
-            msg, png = await asyncio.to_thread(handle_goto, place, name, conn, walk_seconds)
+            msg, png = await asyncio.to_thread(handle_goto, place, name, conn)
         parts.append(msg)
         if png and len(files) < 10:
             files.append(discord.File(io.BytesIO(png), filename=f"{name}.png"))
@@ -139,7 +138,7 @@ async def goto_cmd(interaction: discord.Interaction, place: str,
 async def place_autocomplete(interaction: discord.Interaction, current: str):
     conn = db.init(config.DB_PATH)
     return [app_commands.Choice(name=x["name"], value=x["name"])
-            for x in db.list_places(conn) if current.lower() in x["name"]][:25]
+            for x in db.list_routes(conn) if current.lower() in x["name"]][:25]
 
 @goto_cmd.autocomplete("device")
 async def goto_device_autocomplete(interaction: discord.Interaction, current: str):
@@ -147,11 +146,11 @@ async def goto_device_autocomplete(interaction: discord.Interaction, current: st
     return [app_commands.Choice(name=x["name"], value=x["name"])
             for x in db.list_devices(conn) if current.lower() in x["name"]][:25]
 
-@bot.tree.command(name="places", description="List recorded goto places")
-async def places_cmd(interaction: discord.Interaction):
+@bot.tree.command(name="routes", description="List recorded goto routes")
+async def routes_cmd(interaction: discord.Interaction):
     conn = db.init(config.DB_PATH)
-    names = ", ".join(x["name"] for x in db.list_places(conn))
-    await interaction.response.send_message(names or "no places recorded — use tools/record_place.py")
+    names = ", ".join(x["name"] for x in db.list_routes(conn))
+    await interaction.response.send_message(names or "no routes recorded — use tools/record_route.py")
 
 @bot.event
 async def on_ready():

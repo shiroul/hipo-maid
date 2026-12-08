@@ -12,5 +12,6 @@ def DISCORD_TOKEN() -> str:
     return t
 
 ANCHOR_DIR = ROOT / "assets" / "anchors"
+ROUTES_DIR = ROOT / "assets" / "routes"
 DB_PATH = ROOT / "rohan.db"
 FRAMES_DIR = ROOT / "recordings" / "frames"

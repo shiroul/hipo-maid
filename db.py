@@ -8,6 +8,8 @@ CREATE TABLE IF NOT EXISTS devices(
   name TEXT PRIMARY KEY, adb_serial TEXT NOT NULL, account_id INTEGER);
 CREATE TABLE IF NOT EXISTS places(
   name TEXT PRIMARY KEY, map_x INTEGER NOT NULL, map_y INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS routes(
+  name TEXT PRIMARY KEY, steps_json TEXT NOT NULL);
 """
 
 def init(path):
@@ -67,3 +69,22 @@ def get_place(conn, name):
 def list_places(conn):
     return [{"name": r["name"]}
             for r in conn.execute("SELECT name FROM places ORDER BY name")]
+
+def upsert_route(conn, name, steps):
+    import json
+    conn.execute(
+        "INSERT INTO routes(name, steps_json) VALUES(?,?) "
+        "ON CONFLICT(name) DO UPDATE SET steps_json=excluded.steps_json",
+        (name, json.dumps(steps)))
+    conn.commit()
+
+def get_route(conn, name):
+    import json
+    row = conn.execute("SELECT name, steps_json FROM routes WHERE name=?", (name,)).fetchone()
+    if row is None:
+        return None
+    return {"name": row["name"], "steps": json.loads(row["steps_json"])}
+
+def list_routes(conn):
+    return [{"name": r["name"]}
+            for r in conn.execute("SELECT name FROM routes ORDER BY name")]

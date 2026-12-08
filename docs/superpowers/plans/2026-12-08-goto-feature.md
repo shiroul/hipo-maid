@@ -1,5 +1,38 @@
 # Goto Feature Implementation Plan
 
+> **REVISION B (2026-12-08, live probes):** the World Map flow below is INVALIDATED —
+> world-map/minimap taps do not walk; GROUND tap walks one screen; JOYSTICK hold = continuous
+> run (the cheap primitive); no hold-run on ground. Final design: route = joystick segments
+> (direction + seconds) with minimap-appearance checkpoints per segment; portal stone leg
+> (bag, fixed slot — owner setup pending) teleports near the spot first. Tasks below are
+> superseded by Tasks R1–R4 in this revision; Task 1 (places table) stays (unused, kept).
+
+## Revision B tasks
+
+### Task R1: routes table + joystick primitive
+- `db.routes` table: `routes(name TEXT PRIMARY KEY, steps_json TEXT NOT NULL)`; `upsert_route`, `get_route -> dict{name, steps}|None`, `list_routes`. TDD.
+- `goto.hold(dev, direction, secs)` — joystick drag-hold: swipe from joystick center (125,610) to offset (direction × 55px), duration = secs. Directions: up/down/left/right. TDD (argv).
+
+### Task R2: route runner (rewrites goto.py)
+- `GotoResult` stays. `run_route(dev, steps, checkpoints_dir, detect=..., poll_delay=0.5, seg_timeout=None) -> GotoResult`.
+- Per step: hold → poll minimap crop vs checkpoint (matchTemplate ≥ 0.85) until arrival or timeout (3×secs+20s) → one re-hold on timeout → second failure = abort with screenshot-worthy state.
+- SCREEN_SAVER dismissal at start (center tap), not-in-game fails fast (handler chains login).
+- Minimap crop = `[30:210, 1250:1460]` (proven coordinates).
+- TDD with scripted fake screencaps returning synthetic minimap arrays.
+
+### Task R3: record_route.py
+- `python tools/record_route.py <name> [serial]` — cv2 window, live screencap refresh.
+  Keys: `w/a/s/d` = append 1s segment + execute; uppercase (shift) = 3s; `Space` = save
+  checkpoint for last segment; `ESC` = save route to db + checkpoints to
+  `assets/routes/<name>/`. No unit tests (interactive); usage smoke.
+
+### Task R4: /goto wiring + live calibration
+- `handle_goto(place, device, conn)` → resolve device (existing) → route lookup → login-chain → `run_route` → screenshot reply. `/routes` command. Unknown-place reply lists routes.
+- Live: I record a short calibration route programmatically, replay it twice (checkpoint verification), then owner records a real route when ready.
+
+---
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** `/goto <place>` moves the device's character to an owner-recorded spot on the World Map overlay, then screenshots to Discord for arrival verification.

@@ -17,15 +17,16 @@ Discord bot running on the Windows PC that can, per device or all devices:
 1. **Install game** — download APK (cached on PC), `adb install`.
 2. **Open / close game** — launch or force-stop `com.valthera.rohan`.
 3. **Login** — log into the game with the account bound to that device (accounts in DB).
-4. **Walk to a named place** — `/goto <place>`. Owner-corrected 2026-12-08: the game has
-   tap-to-walk but NO numeric coordinates anywhere (map uses a letter grid A1–K9 + area
-   names). The World Map overlay is a fixed layout, so a destination = a pixel on that
-   overlay. Places are recorded once into the DB by clicking a spot on a device
-   screenshot (`tools/record_place.py`). Flow: open World Map (minimap tap) → verify
-   MAP_OPEN → tap recorded pixel → close map → wait → screenshot to Discord for the
-   owner to verify arrival. Repositioning happens ONLY on explicit user order (owner
-   decision); no arrival monitoring in v1. Auto-farm start after arrival is a separate
-   later feature (farm UI not yet explored).
+4. **Walk to a named place** — `/goto <place>`. Revised 2026-12-08 after live probes:
+   the game has ground tap-to-walk (one screen distance) and a virtual joystick
+   (hold = continuous run); world-map/minimap taps do NOT walk; no numeric coordinates.
+   A place = **recorded joystick route** (direction+seconds segments) from the nearest
+   portal spawn, plus a **portal stone leg** from a fixed bag slot (owner setup pending —
+   stones teleport near, not to, the spot; remaining walk ~5 min on foot). Replay
+   verifies each segment against a minimap checkpoint, re-tries once, aborts with a
+   screenshot on second mismatch. Repositioning ONLY on explicit order. Mount: never —
+   mobs unmount. Camera pitch auto-changes on hills (benign for checkpoints); azimuth
+   swings are the desync risk the retry logic covers.
 5. **Fishing** — play the manual fishing minigame (screen reading + timed taps).
    Runs until `/stop`; no auto-stop conditions (owner choice).
 
