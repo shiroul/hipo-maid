@@ -7,6 +7,7 @@ import cv2
 from pathlib import Path
 
 FRAMES = Path(__file__).parent.parent / "recordings" / "frames"
+FIXTURES = Path(__file__).parent.parent / "tests" / "fixtures"
 OUT = Path(__file__).parent.parent / "assets" / "anchors"
 
 CROPS = {
@@ -17,12 +18,14 @@ CROPS = {
     "key_google_popup_real.jpg": (110, 340, 1520, 560, "google_popup.png"),
     "key_loading2.jpg": (300, 150, 850, 600, "loading.png"),  # shrunk: bubble zone overlap
     "ig_312.jpg": (1430, 55, 1525, 145, "ingame.png"),  # opaque minimap side buttons; earlier source was a black fade-in frame
+    "map_open.jpg": (430, 30, 1170, 65, "world_map.png"),  # fixtures dir; "World Map" title strip, above bubble zone
 }
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for src, (x1, y1, x2, y2, name) in CROPS.items():
-        img = cv2.imread(str(FRAMES / src))
+        path = FIXTURES / src if (FIXTURES / src).exists() else FRAMES / src
+        img = cv2.imread(str(path))
         assert img is not None, f"missing frame: {src}"
         crop = img[y1:y2, x1:x2]
         h, w = crop.shape[:2]

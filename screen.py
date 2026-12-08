@@ -17,6 +17,7 @@ class ScreenState(Enum):
     CHAR_SELECT = 5
     LOADING = 6
     IN_GAME = 7
+    WORLD_MAP = 8
 
 _ANCHOR_FILES = {
     ScreenState.LOGIN_FORM: "login_form.png",
@@ -25,6 +26,7 @@ _ANCHOR_FILES = {
     ScreenState.CHAR_SELECT: "char_select.png",
     ScreenState.LOADING: "loading.png",
     ScreenState.IN_GAME: "ingame.png",
+    ScreenState.WORLD_MAP: "world_map.png",
 }
 
 def load_anchors():

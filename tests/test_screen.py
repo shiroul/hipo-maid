@@ -32,3 +32,9 @@ def test_ingame_live_frame():
 
 def test_google_popup():
     assert screen.detect(load("key_google_popup_real.jpg")) == screen.ScreenState.GOOGLE_POPUP
+
+def test_world_map():
+    assert screen.detect(load("map_open.jpg")) == screen.ScreenState.WORLD_MAP
+
+def test_login_form_not_world_map():
+    assert screen.detect(load("key_form_filled.jpg")) != screen.ScreenState.WORLD_MAP
