@@ -30,6 +30,14 @@ def test_ingame_live_frame():
     # live_now2.jpg: real device screencap, different camera/terrain than the anchor source
     assert screen.detect(load("live_now2.jpg")) == screen.ScreenState.IN_GAME
 
+def test_ingame_today_session():
+    # ingame_today.jpg: next-day session — HUD hotbar/buffs shifted, ring must carry it
+    assert screen.detect(load("ingame_today.jpg")) == screen.ScreenState.IN_GAME
+
+def test_screensaver_wins_over_ingame():
+    # dimmed frame still contains the minimap ring; screensaver text must win
+    assert screen.detect(load("screensaver.jpg")) == screen.ScreenState.SCREEN_SAVER
+
 def test_google_popup():
     assert screen.detect(load("key_google_popup_real.jpg")) == screen.ScreenState.GOOGLE_POPUP
 

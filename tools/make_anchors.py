@@ -17,7 +17,7 @@ CROPS = {
     "key_charselect_295.jpg": (50, 55, 330, 270, "char_select.png"),
     "key_google_popup_real.jpg": (110, 340, 1520, 560, "google_popup.png"),
     "key_loading2.jpg": (300, 150, 850, 600, "loading.png"),  # shrunk: bubble zone overlap
-    "ig_312.jpg": (1430, 55, 1525, 145, "ingame.png"),  # opaque minimap side buttons; earlier source was a black fade-in frame
+    "ig_312.jpg": (1295, 15, 1415, 60, "ingame.png"),  # opaque minimap ring top arc; side buttons shifted between sessions
     "map_open.jpg": (430, 30, 1170, 65, "world_map.png"),  # fixtures dir; "World Map" title strip, above bubble zone
     "screensaver.jpg": (420, 395, 700, 430, "screensaver.png"),  # fixtures dir; overlay text, position fixed
 }

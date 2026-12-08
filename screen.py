@@ -36,12 +36,24 @@ def load_anchors():
             for state, name in _ANCHOR_FILES.items()}
 
 def detect(img, anchors=None):
-    """Classify a 1600x720 BGR frame into a ScreenState via best template match."""
+    """Classify a 1600x720 BGR frame into a ScreenState via best template match.
+
+    SCREEN_SAVER is checked first and wins outright: the dimming overlay dims
+    the minimap ring too, and brightness normalization makes the dimmed ring
+    match the IN_GAME anchor nearly as well as the real one."""
     if anchors is None:
         anchors = load_anchors()
     gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY) if img.ndim == 3 else img
+
+    saver = anchors.get(ScreenState.SCREEN_SAVER)
+    if saver is not None and gray.shape[0] >= saver.shape[0] and gray.shape[1] >= saver.shape[1]:
+        if cv2.matchTemplate(gray, saver, cv2.TM_CCOEFF_NORMED).max() >= THRESHOLD:
+            return ScreenState.SCREEN_SAVER
+
     best_state, best_score = ScreenState.UNKNOWN, 0.0
     for state, tmpl in anchors.items():
+        if state == ScreenState.SCREEN_SAVER:
+            continue
         if tmpl is None or gray.shape[0] < tmpl.shape[0] or gray.shape[1] < tmpl.shape[1]:
             continue
         score = cv2.matchTemplate(gray, tmpl, cv2.TM_CCOEFF_NORMED).max()
