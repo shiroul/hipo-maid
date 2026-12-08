@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS accounts(
   password TEXT NOT NULL, character_name TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS devices(
   name TEXT PRIMARY KEY, adb_serial TEXT NOT NULL, account_id INTEGER);
+CREATE TABLE IF NOT EXISTS places(
+  name TEXT PRIMARY KEY, map_x INTEGER NOT NULL, map_y INTEGER NOT NULL);
 """
 
 def init(path):
@@ -48,3 +50,20 @@ def get_device(conn, name):
 def list_devices(conn):
     return [{"name": r["name"], "serial": r["adb_serial"]}
             for r in conn.execute("SELECT name, adb_serial FROM devices ORDER BY name")]
+
+def upsert_place(conn, name, map_x, map_y):
+    conn.execute(
+        "INSERT INTO places(name, map_x, map_y) VALUES(?,?,?) "
+        "ON CONFLICT(name) DO UPDATE SET map_x=excluded.map_x, map_y=excluded.map_y",
+        (name, map_x, map_y))
+    conn.commit()
+
+def get_place(conn, name):
+    row = conn.execute("SELECT name, map_x, map_y FROM places WHERE name=?", (name,)).fetchone()
+    if row is None:
+        return None
+    return {"name": row["name"], "map_x": row["map_x"], "map_y": row["map_y"]}
+
+def list_places(conn):
+    return [{"name": r["name"]}
+            for r in conn.execute("SELECT name FROM places ORDER BY name")]

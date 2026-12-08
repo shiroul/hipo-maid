@@ -24,3 +24,24 @@ def test_list_devices(tmp_path):
     db.upsert_device(conn, "b", "s2")
     assert db.list_devices(conn) == [{"name": "a", "serial": "s1"},
                                      {"name": "b", "serial": "s2"}]
+
+def test_place_roundtrip(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_place(conn, "einhoren", 700, 400)
+    assert db.get_place(conn, "einhoren") == {"name": "einhoren", "map_x": 700, "map_y": 400}
+
+def test_place_upsert_overwrites(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_place(conn, "einhoren", 700, 400)
+    db.upsert_place(conn, "einhoren", 750, 420)
+    assert db.get_place(conn, "einhoren")["map_x"] == 750
+
+def test_get_unknown_place_returns_none(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    assert db.get_place(conn, "nope") is None
+
+def test_list_place_names(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_place(conn, "b", 1, 2)
+    db.upsert_place(conn, "a", 3, 4)
+    assert db.list_places(conn) == [{"name": "a"}, {"name": "b"}]
