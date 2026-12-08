@@ -18,6 +18,10 @@ def run(dev, map_x, map_y, detect=screen.detect, poll_delay=0.5,
         return time.monotonic() - start > timeout
 
     state = detect(dev.screencap())
+    if state == screen.ScreenState.SCREEN_SAVER:
+        dev.tap(720, 360)  # overlay consumes the tap
+        time.sleep(1.0)
+        state = detect(dev.screencap())
     if state not in (screen.ScreenState.IN_GAME, screen.ScreenState.WORLD_MAP):
         return GotoResult(False, state, "not in game — run /login first")
 

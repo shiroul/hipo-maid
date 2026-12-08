@@ -19,6 +19,7 @@ CROPS = {
     "key_loading2.jpg": (300, 150, 850, 600, "loading.png"),  # shrunk: bubble zone overlap
     "ig_312.jpg": (1430, 55, 1525, 145, "ingame.png"),  # opaque minimap side buttons; earlier source was a black fade-in frame
     "map_open.jpg": (430, 30, 1170, 65, "world_map.png"),  # fixtures dir; "World Map" title strip, above bubble zone
+    "screensaver.jpg": (420, 395, 700, 430, "screensaver.png"),  # fixtures dir; overlay text, position fixed
 }
 
 def main():

@@ -73,6 +73,17 @@ def test_repeat_state_taps_once():
     assert dev.actions.count(("tap", *login.POS_SERVER_CONFIRM)) == 1
     assert dev.actions.count(("tap", *login.POS_CHAR_START)) == 1
 
+def test_screensaver_dismissed_mid_flow():
+    # screensaver overlay can engage during any wait; tap center dismisses it
+    dev = FakeDev()
+    d = seq(screen.ScreenState.UNKNOWN, screen.ScreenState.SCREEN_SAVER,
+            screen.ScreenState.LOGIN_FORM, screen.ScreenState.SERVER_SELECT,
+            screen.ScreenState.CHAR_SELECT, screen.ScreenState.LOADING,
+            screen.ScreenState.IN_GAME)
+    r = login.run(dev, "u", "p", detect=d, poll_delay=0.01)
+    assert r.ok
+    assert ("tap", 720, 360) in dev.actions
+
 def test_stuck_on_form_fails_after_retype_guard():
     dev = FakeDev()
     d = seq(screen.ScreenState.LOGIN_FORM, screen.ScreenState.LOGIN_FORM,

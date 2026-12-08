@@ -12,6 +12,7 @@ POS_LOGIN_BTN = (802, 643)
 POS_GOOGLE_NEVER = (1238, 641)  # from gp_2915.jpg; plan's (1370,280) was a mosaic misread
 POS_SERVER_CONFIRM = (646, 658)
 POS_CHAR_START = (1163, 638)
+POS_CENTER = (720, 360)  # screensaver overlay consumes this tap; harmless there
 
 def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=90.0):
     """Drive the game from any state to in-game. Returns LoginResult."""
@@ -37,6 +38,8 @@ def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=9
                 login_retried = True
             else:
                 return LoginResult(False, state, "stuck on login form after typing")
+        elif state == screen.ScreenState.SCREEN_SAVER:
+            dev.tap(*POS_CENTER)
         elif state == screen.ScreenState.GOOGLE_POPUP:
             if tapped_state != state:
                 dev.tap(*POS_GOOGLE_NEVER)

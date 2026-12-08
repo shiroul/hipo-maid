@@ -58,3 +58,11 @@ def test_not_in_game_fails_fast():
     d = seq(screen.ScreenState.LOGIN_FORM)
     r = goto.run(dev, 700, 400, detect=d, poll_delay=0.01)
     assert not r.ok and dev.actions == []
+
+def test_screensaver_dismissed_at_start():
+    dev = FakeDev()
+    d = seq(screen.ScreenState.SCREEN_SAVER, screen.ScreenState.IN_GAME,
+            screen.ScreenState.WORLD_MAP, screen.ScreenState.IN_GAME)
+    r = goto.run(dev, 700, 400, detect=d, poll_delay=0.01, walk_seconds=0.05)
+    assert r.ok
+    assert ("tap", 720, 360) in dev.actions

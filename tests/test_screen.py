@@ -38,3 +38,9 @@ def test_world_map():
 
 def test_login_form_not_world_map():
     assert screen.detect(load("key_form_filled.jpg")) != screen.ScreenState.WORLD_MAP
+
+def test_screensaver():
+    assert screen.detect(load("screensaver.jpg")) == screen.ScreenState.SCREEN_SAVER
+
+def test_ingame_not_screensaver():
+    assert screen.detect(load("ig_312.jpg")) != screen.ScreenState.SCREEN_SAVER
