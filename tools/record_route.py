@@ -46,6 +46,10 @@ def main():
         if k == 27:  # ESC
             if steps and len(ckpts) < len(steps):
                 ckpts.append(goto.minimap_crop(img))  # arrival checkpoint for last segment
+            missing = [i for i in range(len(steps)) if i >= len(ckpts)]
+            if missing:
+                print(f"WARNING: segments {missing} have no checkpoint (missed Space?) — "
+                      f"replay will fail on them until re-recorded")
             break
         if k in KEY_SECS:
             d, secs = KEY_SECS[k]

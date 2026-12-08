@@ -46,21 +46,24 @@ def run_route(dev, steps, checkpoints_dir, detect=screen.detect,
     for i, step in enumerate(steps):
         ckpt_path = ckpt_dir / f"{i}.png"
         ckpt = cv2.imread(str(ckpt_path), cv2.IMREAD_GRAYSCALE) if ckpt_path.exists() else None
+        if ckpt is None:
+            return GotoResult(False, detect(dev.screencap()),
+                              f"segment {i} has no checkpoint file — route incomplete, not moving")
         seg_timeout = step["secs"] * rehold_timeout_factor + extra_timeout
         for attempt in range(2):
             seg_start = time.monotonic()
-            hold(dev, step["dir"], step["secs"])
+            hold(dev, step["dir"], step["secs"] if attempt == 0 else min(step["secs"], 1.0))
             arrived = False
             while time.monotonic() - seg_start < seg_timeout:
                 time.sleep(poll_delay)
-                if ckpt is None or _checkpoint_score(dev, ckpt) >= CHECKPOINT_MATCH:
+                if _checkpoint_score(dev, ckpt) >= CHECKPOINT_MATCH:
                     arrived = True
                     break
-            if not arrived and ckpt is not None:
+            if not arrived:
                 arrived = _checkpoint_score(dev, ckpt) >= CHECKPOINT_MATCH
             if arrived:
                 break
-            if attempt == 1 or ckpt is None:
+            if attempt == 1:
                 state = detect(dev.screencap())
                 msg = "route segment %d (%s %.1fs) did not reach checkpoint" % (
                     i, step["dir"], step["secs"])

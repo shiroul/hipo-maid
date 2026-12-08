@@ -68,7 +68,18 @@ def test_adb_error_reply(tmp_path, monkeypatch):
     monkeypatch.setattr(main.adb, "Adb",
                         lambda serial: FakeDev(wake_error=adb.AdbError("device dropped")))
     msg, shot = main.handle_login("test1", conn)
-    assert "adb error" in msg.lower() and shot is None
+    assert "error" in msg.lower() and shot is None
+
+def test_malformed_route_json_replies_not_hangs(tmp_path, monkeypatch):
+    conn = seed_place(tmp_path)
+    monkeypatch.setattr(main.adb, "list_devices", lambda: ["SER1"])
+    monkeypatch.setattr(main.adb, "Adb", lambda serial: FakeDev())
+    monkeypatch.setattr(main.screen, "detect",
+                        lambda img: screen.ScreenState.IN_GAME)
+    monkeypatch.setattr(main.goto, "run_route",
+                        lambda dev, steps, ck, **kw: (_ for _ in ()).throw(KeyError("dir")))
+    msg, shot = main.handle_goto("einhoren", "test1", conn)
+    assert "error" in msg.lower() and shot is None
 
 def seed_place(tmp_path):
     conn = seed(tmp_path)

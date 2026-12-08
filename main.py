@@ -39,8 +39,8 @@ def handle_login(device_name, conn):
         ok, png_bytes = cv2.imencode(".png", dev.screencap())
         tag = "" if r.ok else " — LOGIN FAILED"
         return f"{device_name}: {r.message}{tag}", png_bytes.tobytes()
-    except adb.AdbError as e:
-        return f"{device_name}: adb error: {e}", None
+    except (adb.AdbError, KeyError, cv2.error) as e:
+        return f"{device_name}: error: {e}", None
 
 
 def handle_goto(place, device_name, conn):
@@ -67,8 +67,8 @@ def handle_goto(place, device_name, conn):
         ok, png_bytes = cv2.imencode(".png", dev.screencap())
         tag = "" if r.ok else " — GOTO FAILED"
         return f"{device_name}: {r.message}{tag}", png_bytes.tobytes()
-    except adb.AdbError as e:
-        return f"{device_name}: adb error: {e}", None
+    except (adb.AdbError, KeyError, cv2.error) as e:
+        return f"{device_name}: error: {e}", None
 
 
 class RohanBot(discord.Client):

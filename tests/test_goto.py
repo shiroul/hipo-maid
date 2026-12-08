@@ -92,6 +92,35 @@ def test_abort_after_two_failed_segments(tmp_path):
                        poll_delay=0.01, rehold_timeout_factor=0.5, extra_timeout=0.1)
     assert not r.ok and "segment 0" in r.message
 
+def test_missing_checkpoint_fails_segment(tmp_path):
+    # a lost/uncommitted checkpoint must NOT silently pass the segment
+    dev = FakeDev([frame_with_minimap(pattern_a())])
+    r = goto.run_route(dev, [{"dir": "right", "secs": 1.0}], tmp_path,
+                       detect=seq(screen.ScreenState.IN_GAME), poll_delay=0.01)
+    assert not r.ok
+    assert "checkpoint" in r.message
+    assert not dev.actions  # fails before any blind movement
+
+def test_retry_hold_is_a_nudge(tmp_path):
+    # re-hold after a missed window must be a short nudge, not a full-segment
+    # run that overshoots a false-miss position
+    write_ckpt(tmp_path, 0, pattern_a())
+    # entry + 200 miss frames (attempt-1 window consumes at most 120 polls at
+    # poll_delay=0.01/seg_timeout=1.2s) + arrival in attempt 2
+    frames = [frame_with_minimap(np.zeros((180, 210), np.uint8))]
+    frames += [frame_with_minimap(pattern_b())] * 200
+    frames.append(frame_with_minimap(pattern_a()))
+    dev = FakeDev(frames)
+    r = goto.run_route(dev, [{"dir": "right", "secs": 2.0}],
+                       tmp_path, detect=seq(screen.ScreenState.IN_GAME),
+                       poll_delay=0.01, rehold_timeout_factor=0.5, extra_timeout=0.2)
+    assert r.ok
+    fulls = [a for a in dev.actions if a[0] == "swipe" and a[5] == 2000]
+    nudges = [a for a in dev.actions
+              if a[0] == "swipe" and a[5] == 1000 and a[3] - a[1] == 55]
+    assert len(fulls) == 1, "one full-segment hold, not more"
+    assert nudges, "expected a 1s nudge swipe on the retry"
+
 def test_screensaver_dismissed(tmp_path):
     dev = FakeDev([])
     r = goto.run_route(dev, [], tmp_path,
