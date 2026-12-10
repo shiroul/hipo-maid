@@ -28,11 +28,6 @@ class RohanBot(discord.Client):
 
 bot = RohanBot()
 
-from . import cmd_devices
-from . import cmd_movement
-
-
-
 async def reply_with_pngs(interaction, parts, pngs):
     """Send accumulated (messages, png-bytes) as one followup."""
     files = []
@@ -58,6 +53,9 @@ async def run_for_devices(bot, interaction, op, device=None):
         if png:
             pngs.append(png)
     await reply_with_pngs(interaction, parts, pngs)
+
+from . import cmd_devices  # noqa: E402  (needs bot + run_for_devices above)
+from . import cmd_movement  # noqa: E402
 
 @bot.tree.command(name="devices", description="List registered devices")
 async def devices_cmd(interaction: discord.Interaction):
