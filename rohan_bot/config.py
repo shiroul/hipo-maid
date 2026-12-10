@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from dotenv import load_dotenv
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).parent.parent  # repo root (this file lives in rohan_bot/)
 load_dotenv(ROOT / ".env")
 
 def DISCORD_TOKEN() -> str:

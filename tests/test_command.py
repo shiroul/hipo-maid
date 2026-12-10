@@ -1,11 +1,11 @@
 import numpy as np
 
-import adb
-import db
-import goto
-import login
-import main
-import screen
+from rohan_bot import adb
+from rohan_bot import db
+from rohan_bot import movement
+from rohan_bot import login
+from rohan_bot.discord import bot as main
+from rohan_bot import screen
 
 
 class FakeDev:
@@ -76,7 +76,7 @@ def test_malformed_route_json_replies_not_hangs(tmp_path, monkeypatch):
     monkeypatch.setattr(main.adb, "Adb", lambda serial: FakeDev())
     monkeypatch.setattr(main.screen, "detect",
                         lambda img: screen.ScreenState.IN_GAME)
-    monkeypatch.setattr(main.goto, "run_route",
+    monkeypatch.setattr(main.movement, "run_route",
                         lambda dev, steps, ck, **kw: (_ for _ in ()).throw(KeyError("dir")))
     msg, shot = main.handle_goto("einhoren", "test1", conn)
     assert "error" in msg.lower() and shot is None
@@ -100,8 +100,8 @@ def test_goto_success(tmp_path, monkeypatch):
     monkeypatch.setattr(main.adb, "Adb", lambda serial: holder.setdefault("dev", FakeDev()))
     monkeypatch.setattr(main.screen, "detect",
                         lambda img: screen.ScreenState.IN_GAME)
-    monkeypatch.setattr(main.goto, "run_route",
-                        lambda dev, steps, ck, **kw: goto.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
+    monkeypatch.setattr(main.movement, "run_route",
+                        lambda dev, steps, ck, **kw: movement.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
     msg, shot = main.handle_goto("einhoren", "test1", conn)
     assert "route complete" in msg.lower() and shot is not None
 
@@ -115,9 +115,9 @@ def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
     monkeypatch.setattr(main.login, "run",
                         lambda dev, u, p, **kw: login.LoginResult(True, screen.ScreenState.IN_GAME, "in game"))
     route_calls = []
-    monkeypatch.setattr(main.goto, "run_route",
+    monkeypatch.setattr(main.movement, "run_route",
                         lambda dev, steps, ck, **kw: route_calls.append((steps, ck)) or
-                        goto.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
+                        movement.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
     msg, shot = main.handle_goto("einhoren", "test1", conn)
     assert "route complete" in msg.lower()
     assert route_calls[0][0] == [{"dir": "right", "secs": 2.0}]

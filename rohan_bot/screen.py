@@ -2,7 +2,7 @@ from enum import Enum
 
 import cv2
 
-import config
+from . import config
 
 FRAMES = config.FRAMES_DIR
 ANCHOR_DIR = config.ANCHOR_DIR

@@ -1,5 +1,5 @@
-import login
-import screen
+from rohan_bot import login
+from rohan_bot import screen
 
 class FakeDev:
     def __init__(self):

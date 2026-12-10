@@ -16,10 +16,10 @@ from pathlib import Path
 import cv2
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-import adb
-import config
-import db
-import goto
+from rohan_bot import adb
+from rohan_bot import config
+from rohan_bot import db
+from rohan_bot import movement
 
 DEFAULT_SERIAL = "3207311030003616"
 KEY_SECS = {
@@ -45,7 +45,7 @@ def main():
         k = cv2.waitKey(60) & 0xFF
         if k == 27:  # ESC
             if steps and len(ckpts) < len(steps):
-                ckpts.append(goto.minimap_crop(img))  # arrival checkpoint for last segment
+                ckpts.append(movement.minimap_crop(img))  # arrival checkpoint for last segment
             missing = [i for i in range(len(steps)) if i >= len(ckpts)]
             if missing:
                 print(f"WARNING: segments {missing} have no checkpoint (missed Space?) — "
@@ -54,9 +54,9 @@ def main():
         if k in KEY_SECS:
             d, secs = KEY_SECS[k]
             steps.append({"dir": d, "secs": secs})
-            goto.hold(dev, d, secs)
+            movement.hold(dev, d, secs)
         elif k == 32 and steps and len(ckpts) < len(steps):  # Space
-            ckpts.append(goto.minimap_crop(dev.screencap()))
+            ckpts.append(movement.minimap_crop(dev.screencap()))
     cv2.destroyAllWindows()
     if not steps:
         print("empty route, not saved")

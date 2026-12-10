@@ -1,4 +1,4 @@
-import db
+from rohan_bot import db
 
 def make_tmp_db(tmp_path):
     conn = db.init(tmp_path / "t.db")

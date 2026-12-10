@@ -4,7 +4,7 @@ from pathlib import Path
 
 import cv2
 
-import screen
+from . import screen
 
 GotoResult = namedtuple("GotoResult", "ok state message")
 

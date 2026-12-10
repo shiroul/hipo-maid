@@ -1,4 +1,4 @@
-import config
+from rohan_bot import config
 
 def test_paths():
     assert config.FRAMES_DIR.exists(), "recordings/frames should already exist"

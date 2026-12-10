@@ -9,7 +9,7 @@ press Enter to accept each.
 import getpass
 from pathlib import Path
 
-import db
+from rohan_bot import db
 
 DB = Path(__file__).parent.parent / "rohan.db"
 

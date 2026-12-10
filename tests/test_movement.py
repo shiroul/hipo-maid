@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 import cv2
-import goto
-import screen
+from rohan_bot import movement
+from rohan_bot import screen
 
 class FakeDev:
     def __init__(self, frames):
@@ -49,12 +49,12 @@ def write_ckpt(tmp_path, i, arr):
 
 def test_hold_swipes_joystick():
     dev = FakeDev([])
-    goto.hold(dev, "right", 2.0)
+    movement.hold(dev, "right", 2.0)
     assert dev.actions == [("swipe", 125, 610, 125 + 55, 610, 2000)]
 
 def test_hold_up_offset():
     dev = FakeDev([])
-    goto.hold(dev, "up", 1.0)
+    movement.hold(dev, "up", 1.0)
     assert dev.actions == [("swipe", 125, 610, 125, 610 - 55, 1000)]
 
 def test_happy_path_replays_all_segments(tmp_path):
@@ -64,7 +64,7 @@ def test_happy_path_replays_all_segments(tmp_path):
               frame_with_minimap(pattern_a()),                     # step0 arrives
               frame_with_minimap(pattern_b())]                     # step1 arrives
     dev = FakeDev(frames)
-    r = goto.run_route(dev, [{"dir": "right", "secs": 1.0}, {"dir": "up", "secs": 1.0}],
+    r = movement.run_route(dev, [{"dir": "right", "secs": 1.0}, {"dir": "up", "secs": 1.0}],
                        tmp_path, detect=seq(screen.ScreenState.IN_GAME), poll_delay=0.01)
     assert r.ok
     assert dev.actions.count(("swipe", 125, 610, 180, 610, 1000)) == 1
@@ -77,7 +77,7 @@ def test_rehold_once_on_checkpoint_miss(tmp_path):
     frames += [frame_with_minimap(pattern_b())] * 85
     frames.append(frame_with_minimap(pattern_a()))
     dev = FakeDev(frames)
-    r = goto.run_route(dev, [{"dir": "right", "secs": 1.0}],
+    r = movement.run_route(dev, [{"dir": "right", "secs": 1.0}],
                        tmp_path, detect=seq(screen.ScreenState.IN_GAME),
                        poll_delay=0.01, rehold_timeout_factor=0.5, extra_timeout=0.2)
     assert r.ok
@@ -87,7 +87,7 @@ def test_abort_after_two_failed_segments(tmp_path):
     write_ckpt(tmp_path, 0, pattern_a())
     frames = [frame_with_minimap(pattern_b())] * 200
     dev = FakeDev(frames)
-    r = goto.run_route(dev, [{"dir": "right", "secs": 1.0}],
+    r = movement.run_route(dev, [{"dir": "right", "secs": 1.0}],
                        tmp_path, detect=seq(screen.ScreenState.IN_GAME),
                        poll_delay=0.01, rehold_timeout_factor=0.5, extra_timeout=0.1)
     assert not r.ok and "segment 0" in r.message
@@ -95,7 +95,7 @@ def test_abort_after_two_failed_segments(tmp_path):
 def test_missing_checkpoint_fails_segment(tmp_path):
     # a lost/uncommitted checkpoint must NOT silently pass the segment
     dev = FakeDev([frame_with_minimap(pattern_a())])
-    r = goto.run_route(dev, [{"dir": "right", "secs": 1.0}], tmp_path,
+    r = movement.run_route(dev, [{"dir": "right", "secs": 1.0}], tmp_path,
                        detect=seq(screen.ScreenState.IN_GAME), poll_delay=0.01)
     assert not r.ok
     assert "checkpoint" in r.message
@@ -111,7 +111,7 @@ def test_retry_hold_is_a_nudge(tmp_path):
     frames += [frame_with_minimap(pattern_b())] * 200
     frames.append(frame_with_minimap(pattern_a()))
     dev = FakeDev(frames)
-    r = goto.run_route(dev, [{"dir": "right", "secs": 2.0}],
+    r = movement.run_route(dev, [{"dir": "right", "secs": 2.0}],
                        tmp_path, detect=seq(screen.ScreenState.IN_GAME),
                        poll_delay=0.01, rehold_timeout_factor=0.5, extra_timeout=0.2)
     assert r.ok
@@ -123,7 +123,7 @@ def test_retry_hold_is_a_nudge(tmp_path):
 
 def test_screensaver_dismissed(tmp_path):
     dev = FakeDev([])
-    r = goto.run_route(dev, [], tmp_path,
+    r = movement.run_route(dev, [], tmp_path,
                        detect=seq(screen.ScreenState.SCREEN_SAVER, screen.ScreenState.IN_GAME),
                        poll_delay=0.01)
     assert r.ok
@@ -131,6 +131,6 @@ def test_screensaver_dismissed(tmp_path):
 
 def test_not_in_game_fails_fast(tmp_path):
     dev = FakeDev([])
-    r = goto.run_route(dev, [{"dir": "right", "secs": 1.0}], tmp_path,
+    r = movement.run_route(dev, [{"dir": "right", "secs": 1.0}], tmp_path,
                        detect=seq(screen.ScreenState.LOGIN_FORM), poll_delay=0.01)
     assert not r.ok and not dev.actions

@@ -1,6 +1,6 @@
 import subprocess
 import pytest
-import adb
+from rohan_bot import adb
 
 def fake_run(result_out="", returncode=0):
     def _run(argv, capture_output=True, timeout=None, **kw):

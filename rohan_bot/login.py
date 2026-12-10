@@ -1,7 +1,7 @@
 import time
 from collections import namedtuple
 
-import screen
+from . import screen
 
 LoginResult = namedtuple("LoginResult", "ok state message")
 

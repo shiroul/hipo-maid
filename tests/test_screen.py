@@ -1,5 +1,5 @@
 import cv2
-import screen
+from rohan_bot import screen
 from pathlib import Path
 
 FIXTURES = Path(__file__).parent / "fixtures"
