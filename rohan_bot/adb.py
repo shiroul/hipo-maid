@@ -1,3 +1,4 @@
+import collections
 import subprocess
 import time
 
@@ -9,6 +10,14 @@ TIMEOUT = 30
 class AdbError(Exception):
     pass
 
+# per-serial log of mutating commands (taps/swipes/launches), newest last
+_CMD_LOGS = {}
+_MUTATING = ("input", "am", "monkey", "svc", "cmd", "install")
+
+def recent_cmds(serial, n=5):
+    """Last n mutating commands sent to a device, as readable strings."""
+    return list(_CMD_LOGS.get(serial, ()))[-n:]
+
 def _run(argv):
     try:
         p = subprocess.run(argv, capture_output=True, timeout=TIMEOUT)
@@ -16,6 +25,11 @@ def _run(argv):
         raise AdbError(f"adb error: {' '.join(argv)}: {e}") from e
     if p.returncode != 0:
         raise AdbError(f"adb failed ({p.returncode}): {p.stderr.decode(errors='replace').strip()}")
+    if len(argv) > 3 and argv[0] == "adb" and argv[1] == "-s" and any(
+            m in argv for m in _MUTATING):
+        serial = argv[2]
+        _CMD_LOGS.setdefault(serial, collections.deque(maxlen=8)).append(
+            " ".join(argv[3:]))
     return p.stdout
 
 def list_devices():

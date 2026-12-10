@@ -53,7 +53,7 @@ def test_login_success(tmp_path, monkeypatch):
     monkeypatch.setattr(session.login, "run",
                         lambda dev, u, p, **kw: login_result(True))
     msg, shot = session.do_login(conn, "test1")
-    assert "in game" in msg.lower() and shot is not None and shot[:4] == b"\x89PNG"
+    assert "in game" in msg.lower() and shot is None
     assert holder["dev"].calls.count(("start_app", "com.valthera.rohan")) == 1
 
 def test_login_failure_reply(tmp_path, monkeypatch):
@@ -65,7 +65,7 @@ def test_login_failure_reply(tmp_path, monkeypatch):
     monkeypatch.setattr(session.login, "run",
                         lambda dev, u, p, **kw: login_result(False))
     msg, shot = session.do_login(conn, "test1")
-    assert "login failed" in msg.lower() and shot is not None
+    assert "login failed" in msg.lower() and shot is None
 
 def test_adb_error_reply(tmp_path, monkeypatch):
     conn = seed(tmp_path)
@@ -76,14 +76,15 @@ def test_adb_error_reply(tmp_path, monkeypatch):
     assert "error" in msg.lower() and shot is None
 
 
-def test_status_reports_state(tmp_path, monkeypatch):
+def test_status_reports_state_and_cmds(tmp_path, monkeypatch):
     conn = seed(tmp_path)
     monkeypatch.setattr(session.adb, "list_devices", lambda: ["SER1"])
     monkeypatch.setattr(session.adb, "Adb", lambda serial: FakeDev())
     monkeypatch.setattr(session.screen, "detect",
                         lambda img: screen.ScreenState.SCREEN_SAVER)
     msg, shot = session.do_status(conn, "test1")
-    assert "SCREEN_SAVER" in msg and shot is not None
+    assert "SCREEN_SAVER" in msg and shot is None
+    assert "last cmds" in msg or "no commands" in msg
 
 def test_goto_unknown_place(tmp_path, monkeypatch):
     conn = seed(tmp_path)
@@ -104,7 +105,7 @@ def test_goto_success(tmp_path, monkeypatch):
     monkeypatch.setattr(session.movement, "run_route",
                         lambda dev, steps, ck, **kw: movement.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
     msg, shot = session.do_goto(conn, "einhoren", "test1")
-    assert "route complete" in msg.lower() and shot is not None
+    assert "route complete" in msg.lower() and shot is None
 
 def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
     conn = seed(tmp_path)

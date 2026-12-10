@@ -68,6 +68,21 @@ def test_text_rejects_spaces():
     with pytest.raises(adb.AdbError):
         adb.Adb("SER1").text("has space")
 
+def test_recent_cmds_logs_mutating_only(monkeypatch):
+    monkeypatch.setattr(adb.subprocess, "run", fake_run("ok"))
+    d = adb.Adb("SER9")
+    d.tap(10, 20)
+    d.screencap = lambda: None  # read ops must not log
+    d.is_installed("com.x")
+    d.swipe(1, 2, 3, 4, 500)
+    cmds = adb.recent_cmds("SER9")
+    assert len(cmds) == 2
+    assert "input tap 10 20" in cmds[0]
+    assert "input swipe" in cmds[1]
+
+def test_recent_cmds_unknown_serial_empty():
+    assert adb.recent_cmds("NOPE") == []
+
 def make_wake_seer(monkeypatch, wakefulness):
     calls = []
     def _run(argv, **kw):

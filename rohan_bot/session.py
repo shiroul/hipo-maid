@@ -43,13 +43,17 @@ def _shot_png(dev):
     ok, png = cv2.imencode(".png", dev.screencap())
     return png.tobytes()
 
+def _cmd_tail(serial):
+    cmds = adb.recent_cmds(serial)
+    return ("last cmds: " + "; ".join(cmds)) if cmds else "no commands sent this session"
+
 def do_login(conn, device_name):
     """Log a device in. Returns (message, png | None)."""
     try:
         dev, d, err = ensure_ready(conn, device_name)
         if err:
-            return err, (_shot_png(dev) if dev else None)
-        return f"{device_name}: in game", _shot_png(dev)
+            return err, None
+        return f"{device_name}: in game | {_cmd_tail(d['serial'])}", None
     except (adb.AdbError, KeyError, cv2.error) as e:
         return f"{device_name}: error: {e}", None
 
@@ -65,25 +69,24 @@ def do_goto(conn, place, device_name):
             return f"unknown place {place} (known routes: {known})", None
         dev, d, err = ensure_ready(conn, device_name)
         if err:
-            return err, (_shot_png(dev) if dev else None)
+            return err, None
         r = movement.run_route(dev, route["steps"], config.ROUTES_DIR / place,
                                detect=screen.detect)
         tag = "" if r.ok else " — GOTO FAILED"
-        return f"{device_name}: {r.message}{tag}", _shot_png(dev)
+        return f"{device_name}: {r.message}{tag} | {_cmd_tail(d['serial'])}", None
     except (adb.AdbError, KeyError, cv2.error) as e:
         return f"{device_name}: error: {e}", None
 
 def do_status(conn, device_name):
-    """Screenshot + detected state. Never logs in. Returns (message, png | None)."""
+    """Detected screen state + recent commands. Never logs in. No images."""
     try:
         d, err = resolve_device(conn, device_name)
         if err:
             return err, None
         dev = adb.Adb(d["serial"])
         dev.wake()
-        img = dev.screencap()  # single capture: detected AND attached
+        img = dev.screencap()
         state = screen.detect(img)
-        ok, png_bytes = cv2.imencode(".png", img)
-        return f"{device_name}: {state.name}", png_bytes.tobytes()
+        return f"{device_name}: {state.name} | {_cmd_tail(d['serial'])}", None
     except (adb.AdbError, KeyError, cv2.error) as e:
         return f"{device_name}: error: {e}", None
