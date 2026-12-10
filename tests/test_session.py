@@ -34,13 +34,13 @@ def seed(tmp_path):
 
 def test_unknown_device(tmp_path):
     conn = seed(tmp_path)
-    msg, shot = session.do_login(conn, "ghost")
+    msg, shot = session.do_login("ghost", str(tmp_path / "t.db"))
     assert "ghost" in msg and shot is None
 
 def test_device_not_connected(tmp_path, monkeypatch):
     conn = seed(tmp_path)
     monkeypatch.setattr(session.adb, "list_devices", lambda: [])
-    msg, shot = session.do_login(conn, "test1")
+    msg, shot = session.do_login("test1", str(tmp_path / "t.db"))
     assert "not connected" in msg and shot is None
 
 def test_login_success(tmp_path, monkeypatch):
@@ -52,7 +52,7 @@ def test_login_success(tmp_path, monkeypatch):
                         lambda img: screen.ScreenState.LOGIN_FORM)
     monkeypatch.setattr(session.login, "run",
                         lambda dev, u, p, **kw: login_result(True))
-    msg, shot = session.do_login(conn, "test1")
+    msg, shot = session.do_login("test1", str(tmp_path / "t.db"))
     assert "in game" in msg.lower() and shot is None
     assert holder["dev"].calls.count(("start_app", "com.valthera.rohan")) == 1
 
@@ -64,7 +64,7 @@ def test_login_failure_reply(tmp_path, monkeypatch):
                         lambda img: screen.ScreenState.LOGIN_FORM)
     monkeypatch.setattr(session.login, "run",
                         lambda dev, u, p, **kw: login_result(False))
-    msg, shot = session.do_login(conn, "test1")
+    msg, shot = session.do_login("test1", str(tmp_path / "t.db"))
     assert "login failed" in msg.lower() and shot is None
 
 def test_adb_error_reply(tmp_path, monkeypatch):
@@ -72,7 +72,7 @@ def test_adb_error_reply(tmp_path, monkeypatch):
     monkeypatch.setattr(session.adb, "list_devices", lambda: ["SER1"])
     monkeypatch.setattr(session.adb, "Adb",
                         lambda serial: FakeDev(wake_error=adb.AdbError("device dropped")))
-    msg, shot = session.do_login(conn, "test1")
+    msg, shot = session.do_login("test1", str(tmp_path / "t.db"))
     assert "error" in msg.lower() and shot is None
 
 
@@ -82,7 +82,7 @@ def test_status_reports_state_and_cmds(tmp_path, monkeypatch):
     monkeypatch.setattr(session.adb, "Adb", lambda serial: FakeDev())
     monkeypatch.setattr(session.screen, "detect",
                         lambda img: screen.ScreenState.SCREEN_SAVER)
-    msg, shot = session.do_status(conn, "test1")
+    msg, shot = session.do_status("test1", str(tmp_path / "t.db"))
     assert "SCREEN_SAVER" in msg and shot is None
     assert "last cmds" in msg or "no commands" in msg
 
@@ -91,7 +91,7 @@ def test_goto_unknown_place(tmp_path, monkeypatch):
     db.upsert_route(conn, "einhoren", [{"dir": "right", "secs": 2.0}])
     monkeypatch.setattr(session.adb, "list_devices", lambda: ["SER1"])
     monkeypatch.setattr(session.adb, "Adb", lambda serial: FakeDev())
-    msg, shot = session.do_goto(conn, "ghost", "test1")
+    msg, shot = session.do_goto("ghost", "test1", str(tmp_path / "t.db"))
     assert "ghost" in msg and "einhoren" in msg and shot is None
 
 def test_goto_success(tmp_path, monkeypatch):
@@ -104,7 +104,7 @@ def test_goto_success(tmp_path, monkeypatch):
                         lambda img: screen.ScreenState.IN_GAME)
     monkeypatch.setattr(session.movement, "run_route",
                         lambda dev, steps, ck, **kw: movement.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
-    msg, shot = session.do_goto(conn, "einhoren", "test1")
+    msg, shot = session.do_goto("einhoren", "test1", str(tmp_path / "t.db"))
     assert "route complete" in msg.lower() and shot is None
 
 def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
@@ -121,7 +121,7 @@ def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
     monkeypatch.setattr(session.movement, "run_route",
                         lambda dev, steps, ck, **kw: route_calls.append((steps, ck)) or
                         movement.GotoResult(True, screen.ScreenState.IN_GAME, "route complete"))
-    msg, shot = session.do_goto(conn, "einhoren", "test1")
+    msg, shot = session.do_goto("einhoren", "test1", str(tmp_path / "t.db"))
     assert "route complete" in msg.lower()
     assert route_calls[0][0] == [{"dir": "right", "secs": 2.0}]
     assert holder["dev"].calls.count(("start_app", "com.valthera.rohan")) == 1
@@ -129,7 +129,7 @@ def test_goto_chains_login_when_not_in_game(tmp_path, monkeypatch):
 def test_goto_unknown_device(tmp_path):
     conn = seed(tmp_path)
     db.upsert_route(conn, "einhoren", [])
-    msg, shot = session.do_goto(conn, "einhoren", "ghost")
+    msg, shot = session.do_goto("einhoren", "ghost", str(tmp_path / "t.db"))
     assert "ghost" in msg and shot is None
 
 def test_malformed_route_replies_not_hangs(tmp_path, monkeypatch):
@@ -141,5 +141,5 @@ def test_malformed_route_replies_not_hangs(tmp_path, monkeypatch):
                         lambda img: screen.ScreenState.IN_GAME)
     monkeypatch.setattr(session.movement, "run_route",
                         lambda dev, steps, ck, **kw: (_ for _ in ()).throw(KeyError("dir")))
-    msg, shot = session.do_goto(conn, "einhoren", "test1")
+    msg, shot = session.do_goto("einhoren", "test1", str(tmp_path / "t.db"))
     assert "error" in msg.lower() and shot is None

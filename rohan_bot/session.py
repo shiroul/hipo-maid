@@ -3,6 +3,9 @@
 ensure_ready(): resolve device → wake → launch game → login if needed.
 do_login / do_goto / do_status: feature operations returning (message, png | None).
 Discord (or a future orchestrator) calls these; no discord imports here.
+
+Each do_* opens its own SQLite connection: operations run in worker threads
+(discord.py's to_thread), and sqlite connections are thread-bound by default.
 """
 import cv2
 
@@ -47,9 +50,11 @@ def _cmd_tail(serial):
     cmds = adb.recent_cmds(serial)
     return ("last cmds: " + "; ".join(cmds)) if cmds else "no commands sent this session"
 
-def do_login(conn, device_name):
-    """Log a device in. Returns (message, png | None)."""
+def do_login(device_name, db_path=config.DB_PATH):
+    """Log a device in. Opens its own DB connection (worker-thread safe).
+    Returns (message, png | None)."""
     try:
+        conn = db.init(db_path)
         dev, d, err = ensure_ready(conn, device_name)
         if err:
             return err, None
@@ -57,9 +62,10 @@ def do_login(conn, device_name):
     except (adb.AdbError, KeyError, cv2.error) as e:
         return f"{device_name}: error: {e}", None
 
-def do_goto(conn, place, device_name):
+def do_goto(place, device_name, db_path=config.DB_PATH):
     """Walk a device's character along a recorded route. Returns (message, png | None)."""
     try:
+        conn = db.init(db_path)
         d, err = resolve_device(conn, device_name)
         if err:
             return err, None
@@ -77,9 +83,10 @@ def do_goto(conn, place, device_name):
     except (adb.AdbError, KeyError, cv2.error) as e:
         return f"{device_name}: error: {e}", None
 
-def do_status(conn, device_name):
+def do_status(device_name, db_path=config.DB_PATH):
     """Detected screen state + recent commands. Never logs in. No images."""
     try:
+        conn = db.init(db_path)
         d, err = resolve_device(conn, device_name)
         if err:
             return err, None

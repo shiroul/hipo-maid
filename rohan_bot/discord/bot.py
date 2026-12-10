@@ -48,7 +48,7 @@ async def run_for_devices(bot, interaction, op, device=None):
         d = db.get_device(conn, name)
         lock = bot.locks.setdefault(d["serial"], asyncio.Lock())
         async with lock:
-            msg, png = await asyncio.to_thread(op, conn, name)
+            msg, png = await asyncio.to_thread(op, name, config.DB_PATH)
         parts.append(msg)
         if png:
             pngs.append(png)
