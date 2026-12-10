@@ -16,7 +16,15 @@ class RohanBot(discord.Client):
         self.locks = {}
 
     async def setup_hook(self):
-        await self.tree.sync()
+        import os
+        guild_id = os.getenv("DISCORD_GUILD_ID")
+        if guild_id:  # instant command registration in one server
+            from discord import Object
+            guild = Object(id=int(guild_id))
+            self.tree.copy_global_to(guild=guild)
+            await self.tree.sync(guild=guild)
+        else:
+            await self.tree.sync()  # global: can take up to an hour to propagate
 
 bot = RohanBot()
 

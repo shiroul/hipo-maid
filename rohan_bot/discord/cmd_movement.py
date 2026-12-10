@@ -4,7 +4,7 @@ from discord import app_commands
 from .. import config
 from .. import db
 from .. import session
-from .bot import bot
+from .bot import bot, run_for_devices
 
 def _route_choices(current):
     conn = db.init(config.DB_PATH)
@@ -18,7 +18,7 @@ def _device_choices(current):
 
 @bot.tree.command(name="goto", description="Walk a device's character along a recorded route")
 async def goto_cmd(interaction: discord.Interaction, place: str, device: str = None):
-    await bot.run_for_devices(bot, interaction, session.do_goto, device)
+    await run_for_devices(bot, interaction, session.do_goto, device)
 
 @goto_cmd.autocomplete("place")
 async def goto_place_choices(interaction: discord.Interaction, current: str):
