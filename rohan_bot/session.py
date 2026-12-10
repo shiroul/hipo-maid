@@ -81,7 +81,9 @@ def do_status(conn, device_name):
             return err, None
         dev = adb.Adb(d["serial"])
         dev.wake()
-        state = screen.detect(dev.screencap())
-        return f"{device_name}: {state.name}", _shot_png(dev)
+        img = dev.screencap()  # single capture: detected AND attached
+        state = screen.detect(img)
+        ok, png_bytes = cv2.imencode(".png", img)
+        return f"{device_name}: {state.name}", png_bytes.tobytes()
     except (adb.AdbError, KeyError, cv2.error) as e:
         return f"{device_name}: error: {e}", None
