@@ -58,15 +58,16 @@ open — closing it stops the bot.
 | `/status [device]` | Screenshot + detected game state |
 | `/goto <place> [device]` | Walk a character along a recorded route |
 | `/routes` | List recorded goto routes |
-| `/chat <text>` | Send text into the Claude Code session; reply lands in the channel (long replies split into multiple messages) |
+| `/chat <text>` | Queue text as input for the live Claude session; it answers within ~5 min, in this channel and in its terminal transcript (long replies split into multiple messages) |
 
 `/chat` notes:
 
-- It runs `claude -p --resume <CLAUDE_SESSION_ID>`, so answers carry that session's
-  full context (repo knowledge, earlier conversation).
-- Every exchange is appended to `.superpowers/chat_log.md` (gitignored) so the
-  live terminal session can pick up what happened from Discord.
-- One claude task at a time; while busy the bot answers `busy — ...`.
+- It does not spawn its own claude — it appends to `.superpowers/chat_inbox.md`,
+  and the live interactive session's 5-minute watch drains the inbox, does the
+  work with its full context, then posts the answer here.
+- Requires the watch session to be running with the tick loop armed; without it,
+  messages just queue in the inbox file.
+- Every answered exchange is recorded in `.superpowers/chat_log.md` (gitignored).
 
 ## Troubleshooting
 

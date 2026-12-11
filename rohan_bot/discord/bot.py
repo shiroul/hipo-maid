@@ -104,23 +104,17 @@ async def _send_chunks(channel, reply: str):
         await channel.send(reply[:1900])
         reply = reply[1900:].lstrip()
 
-@bot.tree.command(name="chat", description="Ask this Claude session something")
+@bot.tree.command(name="chat", description="Send text to the live Claude session (answers within ~5 min)")
 async def chat_cmd(interaction: discord.Interaction, text: str):
-    if bot.relay_busy:
-        await interaction.response.send_message("busy — one Claude task at a time, try again in a moment")
-        return
-    bot.relay_busy = True
-    try:
-        await interaction.response.defer()  # shows "thinking" while claude runs
-        reply = await asyncio.to_thread(_claude_reply, text)
-        await interaction.followup.send(reply[:1900])
-        rest = reply[1900:].lstrip()
-        if rest:
-            await _send_chunks(interaction.channel, rest)
-    except subprocess.TimeoutExpired:
-        await interaction.followup.send("claude timed out after 10 minutes — try a smaller ask")
-    finally:
-        bot.relay_busy = False
+    # ponytail: append-only inbox, ~zero chance of lost line at this cadence;
+    # upgrade path is a locked queue file or SQLite
+    inbox = config.ROOT / ".superpowers" / "chat_inbox.md"
+    inbox.parent.mkdir(exist_ok=True)
+    import datetime
+    with open(inbox, "a", encoding="utf-8") as f:
+        f.write(f"MSG {datetime.datetime.now():%Y-%m-%d %H:%M} | {text[:1000]}\n")
+    await interaction.response.send_message(
+        "Queued - the live session answers within ~5 min, here and in the terminal.")
 
 @bot.event
 async def on_message(message: discord.Message):
