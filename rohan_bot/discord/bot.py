@@ -81,6 +81,38 @@ CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "")
 CLAUDE_FLAGS = ["--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
                 "--max-turns", "30"]
 
+def _claude_reply(prompt: str) -> str:
+    resume = ["--resume", CLAUDE_SESSION_ID] if CLAUDE_SESSION_ID else ["--continue"]
+    model = ["--model", CLAUDE_MODEL] if CLAUDE_MODEL else []
+    p = subprocess.run(
+        ["claude", "-p", prompt[:4000], *resume, *model, *CLAUDE_FLAGS],
+        capture_output=True, text=True, encoding="utf-8",
+        errors="replace", cwd=CLAUDE_CWD, timeout=600)
+    return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
+
+async def _send_chunks(channel, reply: str):
+    while len(reply) > 0:  # Discord caps one message at 2000 chars
+        await channel.send(reply[:1900])
+        reply = reply[1900:].lstrip()
+
+@bot.tree.command(name="chat", description="Ask this Claude session something")
+async def chat_cmd(interaction: discord.Interaction, text: str):
+    if bot.relay_busy:
+        await interaction.response.send_message("busy — one Claude task at a time, try again in a moment")
+        return
+    bot.relay_busy = True
+    try:
+        await interaction.response.defer()  # shows "thinking" while claude runs
+        reply = await asyncio.to_thread(_claude_reply, text)
+        await interaction.followup.send(reply[:1900])
+        rest = reply[1900:].lstrip()
+        if rest:
+            await _send_chunks(interaction.channel, rest)
+    except subprocess.TimeoutExpired:
+        await interaction.followup.send("claude timed out after 10 minutes — try a smaller ask")
+    finally:
+        bot.relay_busy = False
+
 @bot.event
 async def on_message(message: discord.Message):
     print(f"[relay] msg from {message.author}: channel={message.channel.id} "
@@ -99,18 +131,8 @@ async def on_message(message: discord.Message):
     bot.relay_busy = True
     try:
         async with message.channel.typing():
-            def run_claude():
-                resume = ["--resume", CLAUDE_SESSION_ID] if CLAUDE_SESSION_ID else ["--continue"]
-                model = ["--model", CLAUDE_MODEL] if CLAUDE_MODEL else []
-                p = subprocess.run(
-                    ["claude", "-p", message.content[:4000], *resume, *model, *CLAUDE_FLAGS],
-                    capture_output=True, text=True, encoding="utf-8",
-                    errors="replace", cwd=CLAUDE_CWD, timeout=600)
-                return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
-            reply = await asyncio.to_thread(run_claude)
-        while len(reply) > 0:  # Discord caps one message at 2000 chars
-            await message.channel.send(reply[:1900])
-            reply = reply[1900:].lstrip()
+            reply = await asyncio.to_thread(_claude_reply, message.content)
+        await _send_chunks(message.channel, reply)
     except subprocess.TimeoutExpired:
         await message.channel.send("claude timed out after 10 minutes — try a smaller ask")
     finally:
