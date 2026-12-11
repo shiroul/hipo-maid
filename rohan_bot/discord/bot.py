@@ -76,14 +76,19 @@ async def on_ready():
 
 RELAY_CHANNEL_ID = int(os.getenv("DISCORD_RELAY_CHANNEL_ID", "0"))
 CLAUDE_CWD = os.getenv("CLAUDE_CWD", str(config.ROOT))
-CLAUDE_FLAGS = ["--continue", "--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
+CLAUDE_SESSION_ID = os.getenv("CLAUDE_SESSION_ID", "")
+CLAUDE_FLAGS = ["--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
                 "--max-turns", "30"]
 
 @bot.event
 async def on_message(message: discord.Message):
+    print(f"[relay] msg from {message.author}: channel={message.channel.id} "
+          f"(want {RELAY_CHANNEL_ID}) content_len={len(message.content)}")
     if message.author.bot or message.channel.id != RELAY_CHANNEL_ID:
         return
     if not message.content.strip():
+        await message.channel.send("(message arrived empty — Message Content intent is OFF "
+                                   "in the Developer Portal, enable it and restart me)")
         return
     if bot.relay_busy:
         await message.channel.send("busy — one Claude task at a time, try again in a moment")
@@ -92,8 +97,9 @@ async def on_message(message: discord.Message):
     try:
         async with message.channel.typing():
             def run_claude():
+                resume = ["--resume", CLAUDE_SESSION_ID] if CLAUDE_SESSION_ID else ["--continue"]
                 p = subprocess.run(
-                    ["claude", "-p", message.content[:4000], *CLAUDE_FLAGS],
+                    ["claude", "-p", message.content[:4000], *resume, *CLAUDE_FLAGS],
                     capture_output=True, text=True, encoding="utf-8",
                     errors="replace", cwd=CLAUDE_CWD, timeout=600)
                 return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
