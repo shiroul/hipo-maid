@@ -1,5 +1,7 @@
 import asyncio
 import io
+import os
+import subprocess
 
 import discord
 from discord import app_commands
@@ -11,9 +13,12 @@ from .. import db
 
 class RohanBot(discord.Client):
     def __init__(self):
-        super().__init__(intents=discord.Intents.default())
+        intents = discord.Intents.default()
+        intents.message_content = True  # relay channel needs message text
+        super().__init__(intents=intents)
         self.tree = app_commands.CommandTree(self)
         self.locks = {}
+        self.relay_busy = False
 
     async def setup_hook(self):
         import os
@@ -68,6 +73,38 @@ async def devices_cmd(interaction: discord.Interaction):
 @bot.event
 async def on_ready():
     print(f"Logged in as {bot.user}; adb devices: {adb.list_devices()}")
+
+RELAY_CHANNEL_ID = int(os.getenv("DISCORD_RELAY_CHANNEL_ID", "0"))
+CLAUDE_CWD = os.getenv("CLAUDE_CWD", str(config.ROOT))
+CLAUDE_FLAGS = ["--continue", "--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
+                "--max-turns", "30"]
+
+@bot.event
+async def on_message(message: discord.Message):
+    if message.author.bot or message.channel.id != RELAY_CHANNEL_ID:
+        return
+    if not message.content.strip():
+        return
+    if bot.relay_busy:
+        await message.channel.send("busy — one Claude task at a time, try again in a moment")
+        return
+    bot.relay_busy = True
+    try:
+        async with message.channel.typing():
+            def run_claude():
+                p = subprocess.run(
+                    ["claude", "-p", message.content[:4000], *CLAUDE_FLAGS],
+                    capture_output=True, text=True, encoding="utf-8",
+                    errors="replace", cwd=CLAUDE_CWD, timeout=600)
+                return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
+            reply = await asyncio.to_thread(run_claude)
+        if len(reply) > 1900:
+            reply = reply[:1900] + "\n…(truncated)"
+        await message.channel.send(reply)
+    except subprocess.TimeoutExpired:
+        await message.channel.send("claude timed out after 10 minutes — try a smaller ask")
+    finally:
+        bot.relay_busy = False
 
 def run():
     bot.run(config.DISCORD_TOKEN())
