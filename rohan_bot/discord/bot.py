@@ -104,8 +104,13 @@ async def _send_chunks(channel, reply: str):
         await channel.send(reply[:1900])
         reply = reply[1900:].lstrip()
 
-@bot.tree.command(name="chat", description="Send text to the live Claude session (answers within ~5 min)")
+@bot.tree.command(name="chat", description="Send text to the live Claude session (owner only)")
 async def chat_cmd(interaction: discord.Interaction, text: str):
+    allowed = int(os.getenv("CHAT_ALLOWED_USER_ID", "0"))
+    if not allowed or interaction.user.id != allowed:
+        await interaction.response.send_message(
+            "/chat is owner-only - other commands are open to everyone.", ephemeral=True)
+        return
     # ponytail: append-only inbox, ~zero chance of lost line at this cadence;
     # upgrade path is a locked queue file or SQLite
     inbox = config.ROOT / ".superpowers" / "chat_inbox.md"
