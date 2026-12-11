@@ -87,6 +87,8 @@ async def on_message(message: discord.Message):
           f"(want {RELAY_CHANNEL_ID}) content_len={len(message.content)}")
     if message.author.bot or message.channel.id != RELAY_CHANNEL_ID:
         return
+    if os.getenv("CLAUDE_RELAY_SPAWN", "0") != "1":
+        return  # approach A: the watch session answers via API; slash /status etc still work
     if not message.content.strip():
         await message.channel.send("(message arrived empty — Message Content intent is OFF "
                                    "in the Developer Portal, enable it and restart me)")
