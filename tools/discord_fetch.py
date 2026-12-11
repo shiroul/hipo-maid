@@ -32,6 +32,7 @@ def last_seen():
     return "0"
 
 def api(url, method="GET", body=None):
+    _load_env()  # lazy: works when imported too
     # bypass system proxies (env vars route urllib through a local proxy);
     # UA required — Cloudflare 403s header-less urllib requests
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -45,8 +46,25 @@ def api(url, method="GET", body=None):
         return json.load(r)
 
 def post(text):
-    return api(f"https://discord.com/api/v10/channels/{CHANNEL}/messages",
-               method="POST", body={"content": text[:2000]})
+    """POST via curl — urllib POSTs were rejected 400 by the API/proxy path."""
+    import subprocess, tempfile
+    _load_env()
+    body = json.dumps({"content": text[:2000]})
+    tf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+    tf.write(body)
+    tf.close()
+    out = subprocess.run(
+        ["curl", "-s", "-w", "%{http_code}", "-o", "nul",
+         "-X", "POST",
+         "-H", f"Authorization: Bot {TOKEN}",
+         "-H", "Content-Type: application/json",
+         "--data", f"@{tf.name}",
+         f"https://discord.com/api/v10/channels/{CHANNEL}/messages"],
+        capture_output=True, text=True, timeout=60)
+    os.unlink(tf.name)
+    code = out.stdout.strip()[-3:]
+    if code != "200":
+        raise RuntimeError(f"discord post failed: HTTP {code} {out.stdout[:200]}")
 
 def main():
     _load_env()
@@ -55,11 +73,11 @@ def main():
     msgs = sorted(data, key=lambda m: int(m["id"]))
     max_id = int(after)
     for m in msgs:
+        max_id = max(max_id, int(m["id"]))  # marker passes bot replies too
         a = m["author"]
-        who = a.get("global_name") or a.get("username")
         if a.get("bot"):
             continue  # bot replies are our own output, not directives
-        max_id = max(max_id, int(m["id"]))
+        who = a.get("global_name") or a.get("username")
         print(f"MSG {m['id']} {who}: {m['content'][:500]}")
     if "--advance" in sys.argv and msgs:
         MARKER.parent.mkdir(parents=True, exist_ok=True)
