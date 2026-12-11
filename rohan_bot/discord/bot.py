@@ -106,9 +106,9 @@ async def on_message(message: discord.Message):
                     errors="replace", cwd=CLAUDE_CWD, timeout=600)
                 return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
             reply = await asyncio.to_thread(run_claude)
-        if len(reply) > 1900:
-            reply = reply[:1900] + "\n…(truncated)"
-        await message.channel.send(reply)
+        while len(reply) > 0:  # Discord caps one message at 2000 chars
+            await message.channel.send(reply[:1900])
+            reply = reply[1900:].lstrip()
     except subprocess.TimeoutExpired:
         await message.channel.send("claude timed out after 10 minutes — try a smaller ask")
     finally:
