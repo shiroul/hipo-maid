@@ -77,6 +77,7 @@ async def on_ready():
 RELAY_CHANNEL_ID = int(os.getenv("DISCORD_RELAY_CHANNEL_ID", "0"))
 CLAUDE_CWD = os.getenv("CLAUDE_CWD", str(config.ROOT))
 CLAUDE_SESSION_ID = os.getenv("CLAUDE_SESSION_ID", "")
+CLAUDE_MODEL = os.getenv("CLAUDE_MODEL", "")
 CLAUDE_FLAGS = ["--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
                 "--max-turns", "30"]
 
@@ -98,8 +99,9 @@ async def on_message(message: discord.Message):
         async with message.channel.typing():
             def run_claude():
                 resume = ["--resume", CLAUDE_SESSION_ID] if CLAUDE_SESSION_ID else ["--continue"]
+                model = ["--model", CLAUDE_MODEL] if CLAUDE_MODEL else []
                 p = subprocess.run(
-                    ["claude", "-p", message.content[:4000], *resume, *CLAUDE_FLAGS],
+                    ["claude", "-p", message.content[:4000], *resume, *model, *CLAUDE_FLAGS],
                     capture_output=True, text=True, encoding="utf-8",
                     errors="replace", cwd=CLAUDE_CWD, timeout=600)
                 return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
