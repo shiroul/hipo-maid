@@ -5,3 +5,4 @@ __pycache__/
 recordings/
 apk/
 .superpowers/
+.superpowers/chat_log.md

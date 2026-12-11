@@ -88,7 +88,16 @@ def _claude_reply(prompt: str) -> str:
         ["claude", "-p", prompt[:4000], *resume, *model, *CLAUDE_FLAGS],
         capture_output=True, text=True, encoding="utf-8",
         errors="replace", cwd=CLAUDE_CWD, timeout=600)
-    return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
+    reply = (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
+    # ponytail: log for the live session to read at its next turn; upgrade path
+    # is a UserPromptSubmit hook that injects this tail automatically
+    log = config.ROOT / ".superpowers" / "chat_log.md"
+    log.parent.mkdir(exist_ok=True)
+    with open(log, "a", encoding="utf-8") as f:
+        import datetime
+        f.write(f"\n## {datetime.datetime.now():%Y-%m-%d %H:%M} Discord /chat\n"
+                f"**asked:** {prompt[:500]}\n\n**replied:** {reply[:500]}\n")
+    return reply
 
 async def _send_chunks(channel, reply: str):
     while len(reply) > 0:  # Discord caps one message at 2000 chars
