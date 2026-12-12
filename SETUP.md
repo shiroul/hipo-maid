@@ -130,3 +130,14 @@ All game commands live under the `/rohan` group:
 
 One-button start: `Hipomaid.lnk` on the desktop (targets `hipomaid_start.bat`) -
 starts the task if the bot is down, reports "already running" otherwise.
+
+Restart correctly (Stop alone orphan-survives the python child - it keeps the OLD config and answers as a zombie):
+
+```powershell
+Stop-ScheduledTask Hipomaid
+Get-CimInstance Win32_Process -Filter "Name = 'python.exe'" |
+  Where-Object { $_.CommandLine -like "*main.py*" } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+Start-ScheduledTask Hipomaid
+```
+Verify fresh: log shows `logging in using static token` (not `RESUMED`).
