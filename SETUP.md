@@ -55,7 +55,7 @@ open — closing it stops the bot.
 |---------|--------------|
 | `/devices` | List devices — auto-registers unknown adb serials as `deviceN`; shows `name: serial: state: username`, `(unbound)` = no account linked |
 | `/rename <old> <new>` | Rename a device in place, keeping serial and account binding |
-| `/add_account <user> <pass> [character] [device...]` | Owner-only: store game credentials and bind them to one or more devices |
+| `/add_account <user> <pass> [character] [devices]` | Owner-only: store game credentials; bind via comma-separated devices, e.g. `device2,device3` |
 | `/login [device]` | Log a device (or all) into the game |
 | `/status [device]` | Screenshot + detected game state |
 | `/goto <place> [device]` | Walk a character along a recorded route |

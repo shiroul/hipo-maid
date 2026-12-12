@@ -51,9 +51,11 @@ Discord.
    `db.upsert_device` with that name; output line becomes
    `name: serial: online|OFFLINE: username|-` (username via the existing
    `get_device` join; `-` when unbound).
-3. `/add_account <username> <password> [character_name] [device ...]`
-   (repeatable device option, validated against DB; unknown device = ephemeral
-   error): upserts account, binds each named device.
+3. `/add_account <username> <password> [character_name] [devices]`
+   (DEVIATION from approved repeatable param: installed discord.py has no
+   repeatable-option support, so `devices` is one comma-separated string,
+   e.g. `device2,device3`; validated against DB; unknown = ephemeral error):
+   upserts account, binds each named device.
 4. `/rename <old> <new>`: validates both (old exists, new free), renames in place
    (UPDATE — preserves serial and account binding).
 5. Owner gate: shared helper checking `interaction.user.id` against

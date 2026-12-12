@@ -61,7 +61,6 @@ async def run_for_devices(bot, interaction, op, device=None):
 
 from . import cmd_devices  # noqa: E402  (needs bot + run_for_devices above)
 from . import cmd_movement  # noqa: E402
-from . import cmd_accounts  # noqa: E402
 
 @bot.tree.command(name="devices", description="List registered devices")
 async def devices_cmd(interaction: discord.Interaction):
@@ -130,6 +129,8 @@ async def _send_chunks(channel, reply: str):
 def owner_only(interaction) -> bool:
     # reads env at call time (same var as /chat's gate)
     return interaction.user.id == int(os.getenv("CHAT_ALLOWED_USER_ID", "0"))
+
+from . import cmd_accounts  # noqa: E402  (needs owner_only above)
 
 @bot.tree.command(name="chat", description="Send text to the live Claude session (owner only)")
 async def chat_cmd(interaction: discord.Interaction, text: str):
