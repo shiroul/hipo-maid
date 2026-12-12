@@ -1,7 +1,16 @@
 # Setup & Running
 
-Discord-controlled orchestration bot: slash commands drive ADB-connected Android
-devices playing Rohan Online, and a `/chat` command talks to a Claude Code session.
+Discord-controlled agent bot. Two ways to talk to Claude agents on this machine:
+
+- **Live bridge** — messages from the owner in `#rohan-bot` (the relay channel)
+  are queued to the interactive Claude Code session running in this repo's
+  terminal, which answers with full context.
+- **Bound channels** — messages from the owner in any other bound Discord
+  channel spawn a headless `claude -p` in that channel's bound directory and
+  post the reply there.
+
+Rohan game automation (ADB-connected Android devices) is one feature behind the
+`/rohan` slash-command group.
 
 ## Requirements
 
@@ -21,13 +30,13 @@ python -m venv .venv
 1. **Create the app** — https://discord.com/developers/applications → New Application.
 2. **Bot tab** → Reset Token → copy it (shown once).
 3. **Bot tab → Privileged Gateway Intents** → enable **Message Content Intent**
-   (only needed if you use the relay channel spawn mode).
+   (the relay and bound channels need message text).
 4. **Invite the bot** — OAuth2 → URL Generator → scopes: `bot` + `applications.commands`;
    bot permissions: Send Messages, Attach Files, Use Slash Commands.
    Open the generated URL, pick your server.
 5. **Collect IDs** — Discord Settings → Advanced → Developer Mode ON, then right-click:
    your **server** → Copy Server ID (`DISCORD_GUILD_ID`);
-   the **channel** the bot answers in → Copy Channel ID (`DISCORD_RELAY_CHANNEL_ID`).
+   the **live bridge channel** → Copy Channel ID (`DISCORD_RELAY_CHANNEL_ID`).
 
 ## Configure `.env` (repo root)
 
@@ -35,10 +44,24 @@ python -m venv .venv
 |-----|---------|
 | `DISCORD_TOKEN` | Bot token from the Developer Portal (required) |
 | `DISCORD_GUILD_ID` | Your server ID — makes slash commands register instantly |
-| `DISCORD_RELAY_CHANNEL_ID` | Channel the relay watches (only for spawn mode) |
-| `CLAUDE_SESSION_ID` | Claude Code session ID `/chat` resumes. Find the newest session: newest `.jsonl` in `~/.claude/projects/C--Users-Shiroul-Documents-REPO-MIUL-rohan-bot/` |
-| `CLAUDE_MODEL` | Pinned model for spawned runs, e.g. `glm/glm-5.3-flash` (resuming can reject the session's own model tag without this) |
-| `CLAUDE_RELAY_SPAWN` | `1` = every message in the relay channel spawns claude; unset/`0` = only slash commands answer (default) |
+| `DISCORD_RELAY_CHANNEL_ID` | Channel ID of the live bridge (`#rohan-bot`) |
+| `CHAT_ALLOWED_USER_ID` | Your Discord user ID — only this user's messages/spawns are processed |
+
+## Channel bindings (`bindings.json`)
+
+A list at repo root (gitignored — machine-specific paths); copy
+`bindings.example.json` as a starting point:
+
+```json
+[{ "channel_id": 123, "path": "C:\\path\\to\\project", "name": "pranala" }]
+```
+
+- The relay channel is NOT listed — it is pinned via `DISCORD_RELAY_CHANNEL_ID`.
+- Managed **terminal-only**: ask the live session to add/remove a binding; there
+  are no Discord commands for it.
+- An owner message in a bound channel spawns `claude -p` with `cwd` = the bound
+  path, resuming that directory's newest session (or fresh if none). One task at
+  a time per channel; exchanges are logged to `.superpowers/chat_log.md`.
 
 ## Run
 
@@ -51,27 +74,32 @@ open — closing it stops the bot.
 
 ## Slash commands
 
+All game commands live under the `/rohan` group:
+
 | Command | What it does |
 |---------|--------------|
-| `/devices` | List devices — auto-registers unknown adb serials as `deviceN`; shows `name: serial: state: username`, `(unbound)` = no account linked |
-| `/rename <old> <new>` | Rename a device in place, keeping serial and account binding |
-| `/add_account <user> <pass> [character] [devices]` | Owner-only: store game credentials; bind via comma-separated devices, e.g. `device2,device3` |
-| `/login [device]` | Log a device (or all) into the game |
-| `/install [device]` | Install the game APK (`apk/ValtheraClient1.apk`); single device with app present asks Cancel/Reinstall; all-devices skips already-installed ones |
-| `/status [device]` | Screenshot + detected game state |
-| `/goto <place> [device]` | Walk a character along a recorded route |
-| `/routes` | List recorded goto routes |
-| `/chat <text>` | Owner-only: queue text as input for the live Claude session; answered within seconds |
+| `/rohan devices` | List devices — auto-registers unknown adb serials as `deviceN`; shows `name: serial: state: username`, `(unbound)` = no account linked |
+| `/rohan rename <old> <new>` | Rename a device in place, keeping serial and account binding |
+| `/rohan add_account <user> <pass> [character] [devices]` | Owner-only: store game credentials; bind via comma-separated devices, e.g. `device2,device3` |
+| `/rohan login [device]` | Log a device (or all) into the game |
+| `/rohan install [device]` | Install the game APK (`apk/ValtheraClient1.apk`); single device with app present asks Cancel/Reinstall; all-devices skips already-installed ones |
+| `/rohan status [device]` | Screenshot + detected game state |
+| `/rohan goto <place> [device]` | Walk a character along a recorded route |
+| `/rohan routes` | List recorded goto routes |
 
-`/chat` notes:
+## Chat channels
 
-- It does not spawn its own claude — it appends to `.superpowers/chat_inbox.md`,
-  and the live interactive session's watcher (a background process that exits on
-  new messages, re-armed hourly as a dead-man switch) drains the inbox, does the
-  work with its full context, then posts the answer here and in the terminal.
-- Requires the watch session to be running with the tick loop armed; without it,
-  messages just queue in the inbox file.
-- Every answered exchange is recorded in `.superpowers/chat_log.md` (gitignored).
+- **Live bridge** (`#rohan-bot`): owner message → appended to
+  `.superpowers/chat_inbox.md` → the watch session (a background process that
+  exits on new messages, re-armed hourly as a dead-man switch) drains the inbox,
+  does the work with its full context, then posts the answer here and in the
+  terminal. Requires the watch session to be running; without it, messages just
+  queue in the inbox file.
+- **Bound channels**: owner message → headless spawn in the bound directory; the
+  reply appears in the channel and the exchange lands in that directory's own
+  session file (a local `claude --resume` there shows the Discord inputs).
+  Every answered exchange is also recorded in `.superpowers/chat_log.md`
+  (gitignored).
 
 ## Troubleshooting
 
@@ -79,5 +107,4 @@ open — closing it stops the bot.
   hour; guild sync is instant). Restart the bot after setting it.
 - **"The application did not respond"** → claude took longer than 3s before defer;
   should not happen with current code, restart the bot if it does.
-- **`/chat` replies with a model error** → check `CLAUDE_MODEL` in `.env`.
-- **Empty incoming relay messages** → Message Content Intent off in the portal.
+- **Empty incoming messages** → Message Content Intent off in the portal.
