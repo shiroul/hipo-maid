@@ -33,20 +33,27 @@ class ReinstallView(discord.ui.View):
             return False
         return True
 
+    async def on_timeout(self):
+        if self.message:  # strip expired buttons
+            try:
+                await self.message.edit(view=None)
+            except discord.HTTPException:
+                pass
+
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
     async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(content=f"{self.name}: cancelled")
+        await interaction.response.edit_message(content=f"{self.name}: cancelled", view=None)
         self.stop()
 
     @discord.ui.button(label="Reinstall", style=discord.ButtonStyle.danger)
     async def reinstall(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await interaction.response.edit_message(content=f"{self.name}: reinstalling...")
+        await interaction.response.edit_message(content=f"{self.name}: reinstalling...", view=None)
         dev = adb.Adb(self.serial)
         try:
             line = await asyncio.to_thread(_force_install, dev, self.name)
         except adb.AdbError as e:
             line = f"{self.name}: reinstall failed ({e})"
-        await self.message.edit(content=line)
+        await self.message.edit(content=line, view=None)
         self.stop()
 
 @bot.tree.command(name="install", description="Install the game APK (or all devices)")
