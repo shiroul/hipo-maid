@@ -131,6 +131,7 @@ def owner_only(interaction) -> bool:
     return interaction.user.id == int(os.getenv("CHAT_ALLOWED_USER_ID", "0"))
 
 from . import cmd_accounts  # noqa: E402  (needs owner_only above)
+from . import cmd_install  # noqa: E402  (needs bot.locks + interaction handling above)
 
 @bot.tree.command(name="chat", description="Send text to the live Claude session (owner only)")
 async def chat_cmd(interaction: discord.Interaction, text: str):

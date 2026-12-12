@@ -42,6 +42,11 @@ def test_stop_app_argv(monkeypatch):
     assert seen["argv"] == ["adb", "-s", "SER1", "shell", "am",
                             "force-stop", "com.valthera.rohan"]
 
+def test_uninstall_argv(monkeypatch):
+    seen = make_seer(monkeypatch)
+    adb.Adb("SER1").uninstall("com.valthera.rohan")
+    assert seen["argv"] == ["adb", "-s", "SER1", "uninstall", "com.valthera.rohan"]
+
 def test_swipe_argv(monkeypatch):
     seen = make_seer(monkeypatch)
     adb.Adb("SER1").swipe(100, 200, 300, 400, 2000)

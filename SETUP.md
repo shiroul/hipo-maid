@@ -57,6 +57,7 @@ open — closing it stops the bot.
 | `/rename <old> <new>` | Rename a device in place, keeping serial and account binding |
 | `/add_account <user> <pass> [character] [devices]` | Owner-only: store game credentials; bind via comma-separated devices, e.g. `device2,device3` |
 | `/login [device]` | Log a device (or all) into the game |
+| `/install [device]` | Install the game APK (`apk/ValtheraClient1.apk`); single device with app present asks Cancel/Reinstall; all-devices skips already-installed ones |
 | `/status [device]` | Screenshot + detected game state |
 | `/goto <place> [device]` | Walk a character along a recorded route |
 | `/routes` | List recorded goto routes |

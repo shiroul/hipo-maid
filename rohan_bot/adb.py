@@ -12,7 +12,7 @@ class AdbError(Exception):
 
 # per-serial log of mutating commands (taps/swipes/launches), newest last
 _CMD_LOGS = {}
-_MUTATING = ("input", "am", "monkey", "svc", "cmd", "install")
+_MUTATING = ("input", "am", "monkey", "svc", "cmd", "install", "uninstall")
 
 def recent_cmds(serial, n=5):
     """Last n mutating commands sent to a device, as readable strings."""
@@ -89,6 +89,9 @@ class Adb:
 
     def install(self, apk_path):
         return _run(self._argv("install", "-r", apk_path)).decode()
+
+    def uninstall(self, pkg):
+        return _run(self._argv("uninstall", pkg)).decode()
 
     def is_installed(self, pkg):
         out = _run(self._argv("shell", "pm", "list", "packages", pkg)).decode()
