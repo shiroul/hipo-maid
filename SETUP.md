@@ -65,12 +65,28 @@ A list at repo root (gitignored — machine-specific paths); copy
 
 ## Run
 
+Hipomaid runs as a Windows scheduled task, detached from any terminal — it
+auto-starts at logon and survives closing every window:
+
+```powershell
+Start-ScheduledTask Hipomaid     # start
+Stop-ScheduledTask Hipomaid      # stop
+Get-ScheduledTask Hipomaid       # state (Running = up)
+Get-Content .superpowers\hipomaid.log -Tail 5   # last log lines
+```
+
+Logs land in `.superpowers\hipomaid.log`. The task was registered with
+`Register-ScheduledTask -TaskName Hipomaid` (logon trigger, action:
+`cmd /c .venv\Scripts\python.exe main.py >> .superpowers\hipomaid.log 2>&1`).
+
+Manual run (temporary, blocks the terminal — stop the task first or you get two
+bots fighting over one Discord session):
+
 ```bash
 .venv/Scripts/python main.py
 ```
 
-Log line to look for: `Shard ID None has connected to Gateway`. Keep the terminal
-open — closing it stops the bot.
+Log line to look for: `Shard ID None has connected to Gateway`.
 
 ## Slash commands
 
