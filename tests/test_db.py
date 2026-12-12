@@ -67,3 +67,29 @@ def test_list_route_names(tmp_path):
     db.upsert_route(conn, "b", [])
     db.upsert_route(conn, "a", [])
     assert db.list_routes(conn) == [{"name": "a"}, {"name": "b"}]
+
+def test_next_device_name_counts_existing(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_device(conn, "device1", "s1")
+    db.upsert_device(conn, "device3", "s3")
+    db.upsert_device(conn, "test1", "s4")  # non-deviceN name ignored
+    assert db.next_device_name(conn) == "device4"
+    assert db.next_device_name(db.init(":memory:")) == "device1"
+
+def test_sync_live_devices_registers_unknown_only(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    db.upsert_device(conn, "device1", "s_known")
+    created = db.sync_live_devices(conn, ["s_known", "s_new_a", "s_new_b"])
+    assert created == [("device2", "s_new_a"), ("device3", "s_new_b")]  # sequential, no collision
+    assert {d["serial"] for d in db.list_devices(conn)} >= {"s_known", "s_new_a", "s_new_b"}
+    assert db.sync_live_devices(conn, ["s_new_a"]) == []  # idempotent
+
+def test_rename_device_keeps_serial_and_binding(tmp_path):
+    conn = make_tmp_db(tmp_path)
+    aid = db.upsert_account(conn, "u1", "pw", "char")
+    db.upsert_device(conn, "old", "s1")
+    db.bind_device(conn, "old", aid)
+    db.rename_device(conn, "old", "new")
+    assert db.get_device(conn, "old") is None
+    d = db.get_device(conn, "new")
+    assert d["serial"] == "s1" and d["account_id"] == aid

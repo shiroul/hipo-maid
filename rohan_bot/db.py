@@ -53,6 +53,33 @@ def list_devices(conn):
     return [{"name": r["name"], "serial": r["adb_serial"]}
             for r in conn.execute("SELECT name, adb_serial FROM devices ORDER BY name")]
 
+def next_device_name(conn):
+    ns = [int(r["name"][len("device"):]) for r in conn.execute("SELECT name FROM devices")
+          if r["name"].startswith("device") and r["name"][len("device"):].isdigit()]
+    return f"device{max(ns, default=0) + 1}"
+
+def sync_live_devices(conn, live_serials):
+    """Auto-register adb serials missing from the DB (design: auto-register).
+
+    Returns list of (name, serial) created. Names allocated sequentially
+    (re-queries after each insert) so multiple new serials in one pass
+    cannot collide on the same deviceN.
+    """
+    known = {r["adb_serial"] for r in conn.execute("SELECT adb_serial FROM devices")}
+    created = []
+    for serial in live_serials:
+        if serial in known:
+            continue
+        name = next_device_name(conn)
+        upsert_device(conn, name, serial)
+        known.add(serial)
+        created.append((name, serial))
+    return created
+
+def rename_device(conn, old, new):
+    conn.execute("UPDATE devices SET name=? WHERE name=?", (new, old))
+    conn.commit()
+
 def upsert_place(conn, name, map_x, map_y):
     conn.execute(
         "INSERT INTO places(name, map_x, map_y) VALUES(?,?,?) "

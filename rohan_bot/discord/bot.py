@@ -61,14 +61,37 @@ async def run_for_devices(bot, interaction, op, device=None):
 
 from . import cmd_devices  # noqa: E402  (needs bot + run_for_devices above)
 from . import cmd_movement  # noqa: E402
+from . import cmd_accounts  # noqa: E402
 
 @bot.tree.command(name="devices", description="List registered devices")
 async def devices_cmd(interaction: discord.Interaction):
     conn = db.init(config.DB_PATH)
     live = adb.list_devices()
-    lines = [f"{d['name']}: {d['serial']} {'online' if d['serial'] in live else 'OFFLINE'}"
-             for d in db.list_devices(conn)]
-    await interaction.response.send_message("\n".join(lines) or "no devices registered")
+    created = db.sync_live_devices(conn, live)
+    lines = []
+    for d in db.list_devices(conn):
+        full = db.get_device(conn, d["name"])
+        state = "online" if d["serial"] in live else "OFFLINE"
+        line = f"{d['name']}: {d['serial']}: {state}: {full['username'] or '-'}"
+        if full["account_id"] is None:
+            line += " (unbound)"
+        lines.append(line)
+    msg = "\n".join(lines) or "no devices registered"
+    if created:
+        msg = "auto-registered: " + ", ".join(f"{n} ({s})" for n, s in created) + "\n" + msg
+    await interaction.response.send_message(msg)
+
+@bot.tree.command(name="rename", description="Rename a device (keeps serial and account binding)")
+async def rename_cmd(interaction: discord.Interaction, old: str, new: str):
+    conn = db.init(config.DB_PATH)
+    if db.get_device(conn, old) is None:
+        await interaction.response.send_message(f"no device named {old}", ephemeral=True)
+        return
+    if db.get_device(conn, new) is not None:
+        await interaction.response.send_message(f"{new} already exists", ephemeral=True)
+        return
+    db.rename_device(conn, old, new)
+    await interaction.response.send_message(f"renamed {old} -> {new}")
 
 @bot.event
 async def on_ready():
@@ -103,6 +126,10 @@ async def _send_chunks(channel, reply: str):
     while len(reply) > 0:  # Discord caps one message at 2000 chars
         await channel.send(reply[:1900])
         reply = reply[1900:].lstrip()
+
+def owner_only(interaction) -> bool:
+    # reads env at call time (same var as /chat's gate)
+    return interaction.user.id == int(os.getenv("CHAT_ALLOWED_USER_ID", "0"))
 
 @bot.tree.command(name="chat", description="Send text to the live Claude session (owner only)")
 async def chat_cmd(interaction: discord.Interaction, text: str):

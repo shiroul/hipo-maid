@@ -53,18 +53,21 @@ open — closing it stops the bot.
 
 | Command | What it does |
 |---------|--------------|
-| `/devices` | List registered devices and online/offline state |
+| `/devices` | List devices — auto-registers unknown adb serials as `deviceN`; shows `name: serial: state: username`, `(unbound)` = no account linked |
+| `/rename <old> <new>` | Rename a device in place, keeping serial and account binding |
+| `/add_account <user> <pass> [character] [device...]` | Owner-only: store game credentials and bind them to one or more devices |
 | `/login [device]` | Log a device (or all) into the game |
 | `/status [device]` | Screenshot + detected game state |
 | `/goto <place> [device]` | Walk a character along a recorded route |
 | `/routes` | List recorded goto routes |
-| `/chat <text>` | Queue text as input for the live Claude session; it answers within ~5 min, in this channel and in its terminal transcript (long replies split into multiple messages) |
+| `/chat <text>` | Owner-only: queue text as input for the live Claude session; answered within seconds |
 
 `/chat` notes:
 
 - It does not spawn its own claude — it appends to `.superpowers/chat_inbox.md`,
-  and the live interactive session's 5-minute watch drains the inbox, does the
-  work with its full context, then posts the answer here.
+  and the live interactive session's watcher (a background process that exits on
+  new messages, re-armed hourly as a dead-man switch) drains the inbox, does the
+  work with its full context, then posts the answer here and in the terminal.
 - Requires the watch session to be running with the tick loop armed; without it,
   messages just queue in the inbox file.
 - Every answered exchange is recorded in `.superpowers/chat_log.md` (gitignored).
