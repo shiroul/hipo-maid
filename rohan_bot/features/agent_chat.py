@@ -49,7 +49,7 @@ def _spawn_claude(prompt: str, path: str, resume=None, model=None) -> str:
         sid = _newest_session_id(path)
         resume = ["--resume", sid] if sid else []
     argv = ["claude", "-p", prompt[:4000], *resume]
-    if model:  # fallback-only pin: resume-tag rejection, see SETUP.md CLAUDE_MODEL
+    if model:  # pin: resume-tag rejection applies to fresh spawns too (2026-12-12)
         argv += ["--model", model]
     argv += CLAUDE_FLAGS
     p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
@@ -90,7 +90,8 @@ async def spawn_reply(message: discord.Message, binding: dict):
         await message.channel.send(
             f"{name}: bound directory not found on disk - fix bindings.json in the terminal")
         return
-    await _spawn_and_reply(message, path, name)
+    model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash")
+    await _spawn_and_reply(message, path, name, model=model)
 
 async def relay_fallback(message: discord.Message):
     """#rohan-bot when the live session is down: resume the pinned session headlessly."""
