@@ -1,4 +1,4 @@
-# Design — GLM quota checker (/hipomaid usage)
+# Design — GLM quota checker (/limit)
 
 Date: 2026-12-12 · Status: PLAN — review pending, execution gated on owner `go`
 Source: HQ /chat 21:05-21:24 (research approved, option 1 chosen: unofficial
@@ -13,7 +13,7 @@ uses an undocumented read-only endpoint. Owner explicitly approved using it
 
 ## Behavior
 
-`/hipomaid usage` — owner-gated (it triggers a network call with the stored key).
+`/limit` — owner-gated (owner renamed from the planned /hipomaid usage group at build approval) (it triggers a network call with the stored key).
 Output is **ephemeral** (owner-private). Interaction opened with
 `await interaction.response.defer()` immediately (call can take ~20s); result
 via `interaction.followup.send(..., ephemeral=True)` — 3s rule per install_cmd
@@ -52,7 +52,7 @@ precedent.
    restructure design; import placement at bottom of bot.py).
 2. `bot.py`: register the hipomaid group.
 3. `tests/test_agent_chat.py`: pure parse test with a sample payload.
-4. SETUP.md: command table row (`/hipomaid usage` — owner-only, unofficial).
+4. SETUP.md: command table row (`/limit` — owner-only, unofficial endpoint).
 
 ## Non-goals
 
