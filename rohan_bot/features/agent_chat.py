@@ -109,64 +109,66 @@ async def relay_fallback(message: discord.Message):
     model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash") if sid else None
     await _spawn_and_reply(message, str(config.ROOT), "rohan-bot", resume, model)
 
-GLM_USAGE_URL = "https://api.z.ai/api/paas/v4/usage"
-QUOTA_FAIL = "quota endpoint failed (unofficial - may have changed); check z.ai/model-api"
+ROUTER_BASE = "http://127.0.0.1:20128"
+QUOTA_FAIL = "quota fetch failed - check 9router dashboard or z.ai/model-api"
 
 class QuotaError(Exception):
     """/limit failure carrier — deliberately detail-free (key-leak audit)."""
 
 def fetch_glm_usage():
-    """9router's stored GLM key -> unofficial usage GET. Sync; run via to_thread.
+    """9router dashboard login -> GLM usage API. Sync; run via to_thread.
 
-    Key never leaves this function; every failure raises bare QuotaError —
-    no exception text attached (it would reach Discord).
+    Dashboard password comes from .env (DASHBOARD_PASSWORD) and never appears
+    in any output; every failure raises bare QuotaError — no exception text
+    attached (it would reach Discord).
     """
     try:
+        password = os.environ["DASHBOARD_PASSWORD"]
+        req = urllib.request.Request(
+            ROUTER_BASE + "/api/auth/login",
+            data=json.dumps({"password": password}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=10) as r:
+            cookie = r.headers.get("Set-Cookie", "").split(";")[0]
+        if not cookie:
+            raise QuotaError
         db = Path(os.environ["APPDATA"]) / "9router" / "db" / "data.sqlite"
         conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
         try:
             row = conn.execute(
-                "SELECT data FROM providerConnections WHERE provider='glm'").fetchone()
+                "SELECT id FROM providerConnections WHERE provider='glm'").fetchone()
         finally:
             conn.close()
         if not row:
             raise QuotaError  # no glm row in the router db
-        key = json.loads(row[0] or "")["apiKey"]
-        body = None
-        for headers in ({"Authorization": f"Bearer {key}"}, {"x-api-key": key}):
-            req = urllib.request.Request(GLM_USAGE_URL, headers=headers)
-            try:
-                with urllib.request.urlopen(req, timeout=10) as resp:
-                    body = resp.read().decode("utf-8", errors="replace")
-                break
-            except urllib.error.HTTPError as e:
-                e.close()
-                if e.code not in (401, 403):
-                    raise
-        if body is None:  # both auth attempts rejected
-            raise QuotaError
-        try:
-            return json.loads(body)
-        except ValueError:
-            return body
+        req = urllib.request.Request(
+            f"{ROUTER_BASE}/api/usage/{row[0]}", headers={"Cookie": cookie})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read().decode("utf-8", errors="replace"))
     except (sqlite3.Error, urllib.error.URLError, OSError, TimeoutError,
             ValueError, KeyError):
         raise QuotaError
 
 def parse_glm_usage(payload) -> str:
-    """Recognizable quota/usage/remaining fields -> short text; else trimmed raw."""
+    """quotas dict -> per-window lines: 'used/total, X% left, resets <ts>'."""
     if not isinstance(payload, dict):
         return str(payload)[:1500]
-    lines = [f"{k}: {v}" for k, v in payload.items()
-             if any(w in k.lower() for w in
-                    ("usage", "remaining", "limit", "quota", "window", "percent"))]
+    plan = payload.get("plan", "")
+    lines = [f"plan: {plan}"] if plan else []
+    for window, q in (payload.get("quotas") or {}).items():
+        try:
+            lines.append(f"{window}: {q['used']}/{q['total']} used, "
+                         f"{q['remainingPercentage']}% left, "
+                         f"resets {q.get('resetAt', '?')[:16].replace('T', ' ')}Z")
+        except (KeyError, TypeError):
+            lines.append(f"{window}: {json.dumps(q)[:200]}")
     return ("\n".join(lines) if lines else json.dumps(payload))[:1500]
 
-@bot.tree.command(name="limit", description="GLM coding-plan quota (unofficial endpoint)")
+@bot.tree.command(name="limit", description="GLM coding-plan quota (via 9router)")
 async def limit_cmd(interaction: discord.Interaction):
     if not owner_only(interaction):
         await interaction.response.send_message(
-            "/limit is owner-only - it triggers a network call with the stored key.",
+            "/limit is owner-only - it reads the 9router dashboard API.",
             ephemeral=True)
         return
     await interaction.response.defer()
