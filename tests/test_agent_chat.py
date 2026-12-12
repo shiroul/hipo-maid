@@ -1,7 +1,7 @@
 import os
 import time
 
-from rohan_bot.features.agent_chat import heartbeat_fresh
+from rohan_bot.features.agent_chat import heartbeat_fresh, parse_glm_usage
 
 def test_heartbeat_fresh_gate(tmp_path):
     p = tmp_path / "session_heartbeat"
@@ -12,3 +12,10 @@ def test_heartbeat_fresh_gate(tmp_path):
     os.utime(p, (now - 60, now - 60))  # stale: beyond threshold
     assert not heartbeat_fresh(p, now)
     assert not heartbeat_fresh(tmp_path / "absent", now)  # missing file = stale
+
+def test_parse_glm_usage():
+    payload = {"apiKey": "secret", "usage": 12, "remaining": 34, "other": "x"}
+    out = parse_glm_usage(payload)
+    assert out == "usage: 12\nremaining: 34"
+    assert "secret" not in out  # key-like fields never surface
+    assert parse_glm_usage({"other": 1}) == '{"other": 1}'  # fallback: trimmed raw

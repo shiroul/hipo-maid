@@ -103,6 +103,7 @@ All game commands live under the `/rohan` group:
 | `/rohan status [device]` | Screenshot + detected game state |
 | `/rohan goto <place> [device]` | Walk a character along a recorded route |
 | `/rohan routes` | List recorded goto routes |
+| `/limit` | Owner-only: GLM coding-plan quota via 9router's stored key (unofficial endpoint) |
 
 ## Chat channels
 

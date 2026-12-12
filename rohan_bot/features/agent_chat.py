@@ -10,13 +10,16 @@ import datetime
 import json
 import os
 import re
+import sqlite3
 import subprocess
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import discord
 
 from .. import config
-from ..discord.bot import bot
+from ..discord.bot import bot, owner_only
 
 CLAUDE_FLAGS = ["--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
                 "--max-turns", "30"]
@@ -105,3 +108,71 @@ async def relay_fallback(message: discord.Message):
     resume = ["--resume", sid] if sid else []  # no id at all → fresh spawn
     model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash") if sid else None
     await _spawn_and_reply(message, str(config.ROOT), "rohan-bot", resume, model)
+
+GLM_USAGE_URL = "https://api.z.ai/api/paas/v4/usage"
+QUOTA_FAIL = "quota endpoint failed (unofficial - may have changed); check z.ai/model-api"
+
+class QuotaError(Exception):
+    """/limit failure carrier — deliberately detail-free (key-leak audit)."""
+
+def fetch_glm_usage():
+    """9router's stored GLM key -> unofficial usage GET. Sync; run via to_thread.
+
+    Key never leaves this function; every failure raises bare QuotaError —
+    no exception text attached (it would reach Discord).
+    """
+    try:
+        db = Path(os.environ["APPDATA"]) / "9router" / "db" / "data.sqlite"
+        conn = sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)
+        try:
+            row = conn.execute(
+                "SELECT data FROM providerConnections WHERE provider='glm'").fetchone()
+        finally:
+            conn.close()
+        if not row:
+            raise QuotaError  # no glm row in the router db
+        key = json.loads(row[0] or "")["apiKey"]
+        body = None
+        for headers in ({"Authorization": f"Bearer {key}"}, {"x-api-key": key}):
+            req = urllib.request.Request(GLM_USAGE_URL, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    body = resp.read().decode("utf-8", errors="replace")
+                break
+            except urllib.error.HTTPError as e:
+                e.close()
+                if e.code not in (401, 403):
+                    raise
+        if body is None:  # both auth attempts rejected
+            raise QuotaError
+        try:
+            return json.loads(body)
+        except ValueError:
+            return body
+    except (sqlite3.Error, urllib.error.URLError, OSError, TimeoutError,
+            ValueError, KeyError):
+        raise QuotaError
+
+def parse_glm_usage(payload) -> str:
+    """Recognizable quota/usage/remaining fields -> short text; else trimmed raw."""
+    if not isinstance(payload, dict):
+        return str(payload)[:1500]
+    lines = [f"{k}: {v}" for k, v in payload.items()
+             if any(w in k.lower() for w in
+                    ("usage", "remaining", "limit", "quota", "window", "percent"))]
+    return ("\n".join(lines) if lines else json.dumps(payload))[:1500]
+
+@bot.tree.command(name="limit", description="GLM coding-plan quota (unofficial endpoint)")
+async def limit_cmd(interaction: discord.Interaction):
+    if not owner_only(interaction):
+        await interaction.response.send_message(
+            "/limit is owner-only - it triggers a network call with the stored key.",
+            ephemeral=True)
+        return
+    await interaction.response.defer()
+    try:
+        fetch = await asyncio.to_thread(fetch_glm_usage)
+    except QuotaError:
+        await interaction.followup.send(QUOTA_FAIL, ephemeral=True)
+        return
+    await interaction.followup.send(parse_glm_usage(fetch), ephemeral=True)
