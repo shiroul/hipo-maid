@@ -1,12 +1,14 @@
 """Agent-chat core — bindings.json store + headless claude spawn.
 
 Non-relay bound channels: owner message → spawn `claude -p` in the bound
-directory (resuming its newest session) → reply in-channel. #rohan-bot stays
-the live bridge and never reaches this module.
+directory (resuming its newest session) → reply in-channel. #rohan-bot uses
+the same machinery only as a fallback when the live session's heartbeat
+(.superpowers/session_heartbeat, kept fresh by tools/inbox_watch.py) is stale.
 """
 import asyncio
 import datetime
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -18,6 +20,7 @@ from ..discord.bot import bot
 
 CLAUDE_FLAGS = ["--allowedTools", "Bash Read Edit Write Glob Grep TodoWrite",
                 "--max-turns", "30"]
+HEARTBEAT = config.ROOT / ".superpowers" / "session_heartbeat"
 
 def load_bindings():
     # reread per message (terminal edits it live); malformed file = no bindings
@@ -27,6 +30,13 @@ def load_bindings():
     except (OSError, json.JSONDecodeError):
         return []
 
+def heartbeat_fresh(path, now, threshold=30):
+    """True when the heartbeat file's mtime is within threshold seconds of now."""
+    try:
+        return now - path.stat().st_mtime < threshold
+    except OSError:  # missing file = stale = fallback
+        return False
+
 def _newest_session_id(path):
     """Stem of the newest .jsonl under ~/.claude/projects/<sanitized(path)>/, or None."""
     sanitized = re.sub(r"[^A-Za-z0-9]", "-", path)  # Claude Code's own project layout
@@ -34,22 +44,20 @@ def _newest_session_id(path):
                  key=lambda p: p.stat().st_mtime, default=None)
     return newest.stem if newest else None
 
-def _spawn_claude(prompt: str, path: str) -> str:
-    resume = ["--resume", sid] if (sid := _newest_session_id(path)) else []
-    p = subprocess.run(
-        ["claude", "-p", prompt[:4000], *resume, *CLAUDE_FLAGS],
-        capture_output=True, text=True, encoding="utf-8",
-        errors="replace", cwd=path, timeout=600)
+def _spawn_claude(prompt: str, path: str, resume=None, model=None) -> str:
+    if resume is None:  # default: resume the path's newest session
+        sid = _newest_session_id(path)
+        resume = ["--resume", sid] if sid else []
+    argv = ["claude", "-p", prompt[:4000], *resume]
+    if model:  # fallback-only pin: resume-tag rejection, see SETUP.md CLAUDE_MODEL
+        argv += ["--model", model]
+    argv += CLAUDE_FLAGS
+    p = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
+                       errors="replace", cwd=path, timeout=600)
     return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
 
-async def spawn_reply(message: discord.Message, binding: dict):
-    """Spawn claude in the binding's directory, chunk the reply, log the exchange."""
-    path = binding.get("path", "")
-    name = binding.get("name") or "project"
-    if not path or not Path(path).exists():
-        await message.channel.send(
-            f"{name}: bound directory not found on disk - fix bindings.json in the terminal")
-        return
+async def _spawn_and_reply(message: discord.Message, path, name, resume=None, model=None):
+    """Spawn claude, chunk the reply, log the exchange — per-channel busy lock."""
     lock = bot.channel_locks.setdefault(message.channel.id, asyncio.Lock())
     if lock.locked():
         await message.channel.send("busy — one Claude task at a time, try again in a moment")
@@ -57,7 +65,8 @@ async def spawn_reply(message: discord.Message, binding: dict):
     try:
         async with lock:
             async with message.channel.typing():
-                reply = await asyncio.to_thread(_spawn_claude, message.content, path)
+                reply = await asyncio.to_thread(_spawn_claude, message.content, path,
+                                                resume, model)
     except subprocess.TimeoutExpired:
         await message.channel.send("claude timed out after 10 minutes — try a smaller ask")
         return
@@ -72,3 +81,26 @@ async def spawn_reply(message: discord.Message, binding: dict):
     with open(log, "a", encoding="utf-8") as f:
         f.write(f"\n## {datetime.datetime.now():%Y-%m-%d %H:%M} {name} #{message.channel.name}\n"
                 f"**asked:** {message.content[:500]}\n\n**replied:** {full[:500]}\n")
+
+async def spawn_reply(message: discord.Message, binding: dict):
+    """Spawn claude in the binding's directory, chunk the reply, log the exchange."""
+    path = binding.get("path", "")
+    name = binding.get("name") or "project"
+    if not path or not Path(path).exists():
+        await message.channel.send(
+            f"{name}: bound directory not found on disk - fix bindings.json in the terminal")
+        return
+    await _spawn_and_reply(message, path, name)
+
+async def relay_fallback(message: discord.Message):
+    """#rohan-bot when the live session is down: resume the pinned session headlessly."""
+    sid = None
+    try:
+        sid = HEARTBEAT.read_text(encoding="utf-8").strip()
+    except OSError:
+        pass
+    if not sid:  # unparsable/absent → newest-mtime fallback-of-fallback
+        sid = _newest_session_id(str(config.ROOT))
+    resume = ["--resume", sid] if sid else []  # no id at all → fresh spawn
+    model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash") if sid else None
+    await _spawn_and_reply(message, str(config.ROOT), "rohan-bot", resume, model)

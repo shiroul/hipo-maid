@@ -46,6 +46,7 @@ python -m venv .venv
 | `DISCORD_GUILD_ID` | Your server ID — makes slash commands register instantly |
 | `DISCORD_RELAY_CHANNEL_ID` | Channel ID of the live bridge (`#rohan-bot`) |
 | `CHAT_ALLOWED_USER_ID` | Your Discord user ID — only this user's messages/spawns are processed |
+| `CLAUDE_MODEL` | Optional — fallback model pin for resumed headless runs (default `glm/glm-5.3-flash`) |
 
 ## Channel bindings (`bindings.json`)
 
@@ -109,8 +110,10 @@ All game commands live under the `/rohan` group:
   `.superpowers/chat_inbox.md` → the watch session (a background process that
   exits on new messages, re-armed hourly as a dead-man switch) drains the inbox,
   does the work with its full context, then posts the answer here and in the
-  terminal. Requires the watch session to be running; without it, messages just
-  queue in the inbox file.
+  terminal. When the live session is offline, `#rohan-bot` messages continue
+  headlessly (the bot resumes the pinned session and answers) — exchanges still
+  persist to the session file. When the live session is running, messages queue
+  to it and are answered with full live context.
 - **Bound channels**: owner message → headless spawn in the bound directory; the
   reply appears in the channel and the exchange lands in that directory's own
   session file (a local `claude --resume` there shows the Discord inputs).

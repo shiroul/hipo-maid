@@ -83,13 +83,18 @@ async def on_message(message: discord.Message):
                                        "in the Developer Portal, enable it and restart me)")
         return
     if message.channel.id == RELAY_CHANNEL_ID:
-        # live bridge: the watch session drains this inbox and answers here
-        # ponytail: append-only inbox, ~zero chance of lost line at this cadence;
-        # upgrade path is a locked queue file or SQLite
-        inbox = config.ROOT / ".superpowers" / "chat_inbox.md"
-        inbox.parent.mkdir(exist_ok=True)
-        with open(inbox, "a", encoding="utf-8") as f:
-            f.write(f"MSG {datetime.datetime.now():%Y-%m-%d %H:%M} | {message.content[:1000]}\n")
+        if agent_chat.heartbeat_fresh(agent_chat.HEARTBEAT,
+                                      datetime.datetime.now().timestamp()):
+            # live bridge: the watch session drains this inbox and answers here
+            # ponytail: append-only inbox, ~zero chance of lost line at this cadence;
+            # upgrade path is a locked queue file or SQLite
+            inbox = config.ROOT / ".superpowers" / "chat_inbox.md"
+            inbox.parent.mkdir(exist_ok=True)
+            with open(inbox, "a", encoding="utf-8") as f:
+                f.write(f"MSG {datetime.datetime.now():%Y-%m-%d %H:%M} | {message.content[:1000]}\n")
+        else:
+            # watch session gone: resume the pinned session headlessly
+            await agent_chat.relay_fallback(message)
         return
     binding = next((b for b in agent_chat.load_bindings()
                     if b.get("channel_id") == message.channel.id), None)
