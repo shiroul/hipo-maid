@@ -124,3 +124,6 @@ All game commands live under the `/rohan` group:
 - **"The application did not respond"** → claude took longer than 3s before defer;
   should not happen with current code, restart the bot if it does.
 - **Empty incoming messages** → Message Content Intent off in the portal.
+
+One-button start: `Hipomaid.lnk` on the desktop (targets `hipomaid_start.bat`) -
+starts the task if the bot is down, reports "already running" otherwise.
