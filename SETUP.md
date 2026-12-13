@@ -78,9 +78,13 @@ Get-Content .superpowers\hipomaid.log -Tail 5   # last log lines
 ```
 
 Logs land in `.superpowers\hipomaid.log`. The task action is
-`wscript //B tools\hipomaid_hidden.vbs` — the VBS launches
+`wscript //B tools\hipomaid_hidden.vbs` — the VBS launches the bot
 `cmd /c .venv\Scripts\python.exe main.py >> .superpowers\hipomaid.log 2>&1`
-with window style 0 (invisible). Logon trigger, run-as: current user.
+windowless (style 0) plus the tray controller
+`pythonw tools\tray.py` (green = running, red = stopped; menu Start /
+Stop / Restart / Open log / Quit). Quitting the tray never kills the bot —
+it only hides the icon. Logon trigger, run-as: current user. Needs
+`pip install pystray pillow` in the venv.
 
 Manual run (temporary, blocks the terminal — stop the task first or you get two
 bots fighting over one Discord session):
