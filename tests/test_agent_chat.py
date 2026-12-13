@@ -1,7 +1,8 @@
 import os
 import time
 
-from rohan_bot.features.agent_chat import heartbeat_fresh, parse_glm_usage
+from rohan_bot.features.agent_chat import (heartbeat_fresh, parse_glm_usage,
+                                           routes_to_live)
 
 def test_heartbeat_fresh_gate(tmp_path):
     p = tmp_path / "session_heartbeat"
@@ -12,6 +13,18 @@ def test_heartbeat_fresh_gate(tmp_path):
     os.utime(p, (now - 60, now - 60))  # stale: beyond threshold
     assert not heartbeat_fresh(p, now)
     assert not heartbeat_fresh(tmp_path / "absent", now)  # missing file = stale
+
+def test_routes_to_live_uses_dir_heartbeat(tmp_path):
+    # fresh heartbeat under <dir>/.superpowers -> live route
+    hb = tmp_path / ".superpowers" / "session_heartbeat"
+    hb.parent.mkdir()
+    hb.write_text("sid", encoding="utf-8")
+    now = time.time()
+    os.utime(hb, (now - 5, now - 5))
+    assert routes_to_live(tmp_path, now) is True
+    os.utime(hb, (now - 120, now - 120))
+    assert routes_to_live(tmp_path, now) is False
+    assert routes_to_live(tmp_path / "missing", now) is False
 
 def test_parse_glm_usage():
     import datetime

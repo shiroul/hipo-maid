@@ -87,13 +87,26 @@ async def _spawn_and_reply(message: discord.Message, path, name, resume=None, mo
         f.write(f"\n## {datetime.datetime.now():%Y-%m-%d %H:%M} {name} #{message.channel.name}\n"
                 f"**asked:** {message.content[:500]}\n\n**replied:** {full[:500]}\n")
 
+def routes_to_live(path, now, threshold=30) -> bool:
+    """True when a live session holds this directory (its heartbeat is fresh)."""
+    return heartbeat_fresh(Path(path) / ".superpowers" / "session_heartbeat",
+                           now, threshold)
+
 async def spawn_reply(message: discord.Message, binding: dict):
-    """Spawn claude in the binding's directory, chunk the reply, log the exchange."""
+    """Route a bound-channel message: live session in that dir -> its inbox;
+    else spawn claude headlessly (chunk the reply, log the exchange)."""
     path = binding.get("path", "")
     name = binding.get("name") or "project"
     if not path or not Path(path).exists():
         await message.channel.send(
             f"{name}: bound directory not found on disk - fix bindings.json in the terminal")
+        return
+    if routes_to_live(path, datetime.datetime.now().timestamp()):
+        inbox = Path(path) / ".superpowers" / "chat_inbox.md"
+        inbox.parent.mkdir(exist_ok=True)
+        with open(inbox, "a", encoding="utf-8") as f:
+            f.write(f"MSG {datetime.datetime.now():%Y-%m-%d %H:%M} | {message.content[:1000]}\n")
+        await message.reply("delivered to the live session - answer lands here")
         return
     model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash")
     await _spawn_and_reply(message, path, name, model=model)

@@ -11,9 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
-INBOX = ROOT / ".superpowers" / "chat_inbox.md"
-HEARTBEAT = ROOT / ".superpowers" / "session_heartbeat"
+ROOT = Path(__file__).parent.parent  # default; main() prefers --root/cwd
 
 def pending(path: Path) -> bool:
     """True when the inbox holds a message (not just the empty-string clear)."""
@@ -24,9 +22,14 @@ def pending(path: Path) -> bool:
 
 def main():
     max_hours = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
+    # run from a bound directory (or pass --root): watches THAT dir's inbox
+    root = (Path(sys.argv[sys.argv.index("--root") + 1])
+            if "--root" in sys.argv else Path.cwd())
+    INBOX = root / ".superpowers" / "chat_inbox.md"
+    HEARTBEAT = root / ".superpowers" / "session_heartbeat"
     deadline = time.time() + max_hours * 3600
     # newest jsonl = this session (definitionally newest at launch moment)
-    sanitized = re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))  # Claude Code's project layout
+    sanitized = re.sub(r"[^A-Za-z0-9]", "-", str(root))  # Claude Code's project layout
     newest = max((Path.home() / ".claude" / "projects" / sanitized).glob("*.jsonl"),
                  key=lambda p: p.stat().st_mtime, default=None)
     sid = newest.stem if newest else None

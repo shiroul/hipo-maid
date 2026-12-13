@@ -5,12 +5,13 @@ Run `python tools/inbox_take.py` at each watch tick. Prints pending lines:
 If a previous batch was taken but not finished (crash mid-turn), it is
 merged with whatever landed since (oldest first) so nothing is lost and
 new messages are never starved behind an old batch.
+
+Run from a bound directory (or pass --root) to watch that directory.
 """
+import sys
 from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
-INBOX = ROOT / ".superpowers" / "chat_inbox.md"
-WORK = ROOT / ".superpowers" / "chat_inbox.working"
+ROOT = Path(__file__).parent.parent  # default; main() prefers --root/cwd
 
 def take(inbox: Path, work: Path) -> str:
     """Return pending text (unfinished batch + new lines, oldest first).
@@ -27,7 +28,10 @@ def take(inbox: Path, work: Path) -> str:
     return "".join(parts)
 
 def main():
-    text = take(INBOX, WORK)
+    root = (Path(sys.argv[sys.argv.index("--root") + 1])
+            if "--root" in sys.argv else Path.cwd())
+    text = take(root / ".superpowers" / "chat_inbox.md",
+                root / ".superpowers" / "chat_inbox.working")
     if text:
         print(text, end="")
 

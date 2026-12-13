@@ -45,21 +45,26 @@ def api(url, method="GET", body=None):
     with opener.open(req, timeout=30) as r:
         return json.load(r)
 
-def post(text):
-    """POST via curl — urllib POSTs were rejected 400 by the API/proxy path."""
+def _messages_url(channel_id) -> str:
+    return f"https://discord.com/api/v10/channels/{channel_id}/messages"
+
+def post(text, channel_id=None):
+    """POST via curl — urllib POSTs were rejected 400 by the API/proxy path.
+    channel_id None = the relay channel from .env."""
     import subprocess, tempfile
     _load_env()
     body = json.dumps({"content": text[:2000]})
     tf = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
     tf.write(body)
     tf.close()
+    url = _messages_url(channel_id or CHANNEL)
     out = subprocess.run(
         ["curl", "-s", "-w", "%{http_code}", "-o", "nul",
          "-X", "POST",
          "-H", f"Authorization: Bot {TOKEN}",
          "-H", "Content-Type: application/json",
          "--data", f"@{tf.name}",
-         f"https://discord.com/api/v10/channels/{CHANNEL}/messages"],
+         url],
         capture_output=True, text=True, timeout=60)
     os.unlink(tf.name)
     code = out.stdout.strip()[-3:]
@@ -67,6 +72,13 @@ def post(text):
         raise RuntimeError(f"discord post failed: HTTP {code} {out.stdout[:200]}")
 
 def main():
+    if sys.argv[1:2] == ["post"]:  # post [--channel ID] "text"
+        args = sys.argv[2:]
+        channel = (args[args.index("--channel") + 1]
+                   if "--channel" in args else None)
+        _load_env()
+        post(args[-1], channel)
+        return
     _load_env()
     after = last_seen()
     data = api(f"https://discord.com/api/v10/channels/{CHANNEL}/messages?limit=20&after={after}")

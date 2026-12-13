@@ -11,6 +11,29 @@ for Discord-bot feature work or other projects.
 Owner is shiroul (Discord user 569123859702218752); messages arrive one per
 Discord turn — answer concisely, plain text, no markdown headers (Discord).
 
+## Live bridge (Hipomaid)
+
+Messages from #rohan-bot (channel id 1580663129128435733) reach your
+`.superpowers/chat_inbox.md` while your heartbeat
+(`.superpowers/session_heartbeat`) is fresh; when it is stale the bot
+answers headlessly instead.
+
+At your FIRST turn (any message), or when shiroul says "rearm":
+1. Launch as a background task, from this directory:
+   `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\inbox_watch.py"`
+   (its exit on new mail - or after 1h - is your wake-up)
+2. Run: `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\inbox_take.py"`
+3. Each `MSG <ts> | <text>` line is a directive from shiroul via #rohan-bot.
+   For each: show the input visibly in your transcript, post the IDENTICAL
+   answer ASCII-safe via
+   `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\discord_fetch.py" post --channel 1580663129128435733 "<text>"`
+   (chunk over 1900 chars), append the exchange to
+   `C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\.superpowers\chat_log.md`
+   with a `#rohan-bot` header, then delete `.superpowers/chat_inbox.working`.
+No end-of-turn relaunch: the watcher stays alive between turns. For long
+directives post progress milestones to the channel; stay on this
+directory's scope.
+
 ## Discord catch-up habit
 
 Hipomaid spawns headless `claude -p` runs in this directory when you are not

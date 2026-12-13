@@ -60,9 +60,12 @@ A list at repo root (gitignored — machine-specific paths); copy
 - The relay channel is NOT listed — it is pinned via `DISCORD_RELAY_CHANNEL_ID`.
 - Managed **terminal-only**: ask the live session to add/remove a binding; there
   are no Discord commands for it.
-- An owner message in a bound channel spawns `claude -p` with `cwd` = the bound
-  path, resuming that directory's newest session (or fresh if none). One task at
-  a time per channel; exchanges are logged to `.superpowers/chat_log.md`.
+- An owner message in a bound channel routes by that directory's heartbeat:
+  a live session there (armed via the CLAUDE.md live-bridge stanza) receives
+  the message in its own inbox with a "delivered" ack; otherwise a headless
+  `claude -p` spawns with `cwd` = the bound path, resuming that directory's
+  newest session (or fresh if none). One task at a time per channel;
+  exchanges are logged to `.superpowers/chat_log.md`.
 - Open sessions in bound dirs stay current: a UserPromptSubmit hook
   (`<bound-dir>/.claude/settings.json` → `tools/discord_context.py`) injects
   that channel's recent chat_log tail into every prompt you type there. New
