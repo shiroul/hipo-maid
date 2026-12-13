@@ -18,11 +18,11 @@ Messages from #rohan-bot (channel id 1580663129128435733) reach your
 (`.superpowers/session_heartbeat`) is fresh; when it is stale the bot
 answers headlessly instead.
 
-At your FIRST turn (any message), or when shiroul says "rearm":
-1. Launch as a background task, from this directory:
-   `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\inbox_watch.py"`
+At EVERY turn start (any message, wake-up, or when shiroul says "rearm"):
+1. Launch as a background task (the --root selects this directory - run from anywhere):
+   `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\inbox_watch.py" --root "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\rohan_bot"`
    (its exit on new mail - or after 1h - is your wake-up)
-2. Run: `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\inbox_take.py"`
+2. Run: `python "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\tools\inbox_take.py" --root "C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\rohan_bot"`
 3. Each `MSG <ts> | <text>` line is a directive from shiroul via #rohan-bot.
    For each: show the input visibly in your transcript, post the IDENTICAL
    answer ASCII-safe via
@@ -30,7 +30,14 @@ At your FIRST turn (any message), or when shiroul says "rearm":
    (chunk over 1900 chars), append the exchange to
    `C:\Users\Shiroul\Documents\REPO MIUL\rohan-bot\.superpowers\chat_log.md`
    with a `#rohan-bot` header, then delete `.superpowers/chat_inbox.working`.
-No end-of-turn relaunch: the watcher stays alive between turns. For long
+No end-of-turn relaunch: the watcher stays alive between turns.
+
+Scope guard: the bridge scripts (`tools/inbox_watch.py`, `tools/inbox_take.py`,
+`tools/discord_fetch.py`) and the routing in `rohan_bot/features/agent_chat.py`
+are owned by the HQ session - do not modify them; if they seem wrong, tell
+shiroul and work around.
+
+For long
 directives post progress milestones to the channel; stay on this
 directory's scope.
 
