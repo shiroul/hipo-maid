@@ -59,7 +59,8 @@ def _spawn_claude(prompt: str, path: str, resume=None, model=None) -> str:
                        errors="replace", cwd=path, timeout=600)
     return (p.stdout or "").strip() or (p.stderr or "").strip() or "(no output)"
 
-async def _spawn_and_reply(message: discord.Message, path, name, resume=None, model=None):
+async def _spawn_and_reply(message: discord.Message, path, name, resume=None, model=None,
+                           prompt=None):
     """Spawn claude, chunk the reply, log the exchange — per-channel busy lock."""
     lock = bot.channel_locks.setdefault(message.channel.id, asyncio.Lock())
     if lock.locked():
@@ -68,8 +69,8 @@ async def _spawn_and_reply(message: discord.Message, path, name, resume=None, mo
     try:
         async with lock:
             async with message.channel.typing():
-                reply = await asyncio.to_thread(_spawn_claude, message.content, path,
-                                                resume, model)
+                reply = await asyncio.to_thread(_spawn_claude, prompt or message.content,
+                                                path, resume, model)
     except subprocess.TimeoutExpired:
         await message.channel.send("claude timed out after 10 minutes — try a smaller ask")
         return
@@ -97,6 +98,14 @@ async def spawn_reply(message: discord.Message, binding: dict):
     model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash")
     await _spawn_and_reply(message, path, name, model=model)
 
+# the 14:45 2026-12-13 incident: a fallback spawn read the session file (and the
+# live session's memory habits) and impersonated it — claimed fake acks, re-armed
+# a watcher that hijacked the heartbeat gate. This marker is the guard.
+FALLBACK_MARK = ("[headless fallback - the live terminal session is OFFLINE; you resumed "
+                 "its file. Answer normally, but never claim the message reached a live "
+                 "session or terminal, never invent acknowledgements, and do NOT launch "
+                 "watchers or drain inboxes - that hijacks the live bridge's gate]\n")
+
 async def relay_fallback(message: discord.Message):
     """#rohan-bot when the live session is down: resume the pinned session headlessly."""
     sid = None
@@ -108,7 +117,10 @@ async def relay_fallback(message: discord.Message):
         sid = _newest_session_id(str(config.ROOT))
     resume = ["--resume", sid] if sid else []  # no id at all → fresh spawn
     model = os.getenv("CLAUDE_MODEL", "glm/glm-5.3-flash") if sid else None
-    await _spawn_and_reply(message, str(config.ROOT), "rohan-bot", resume, model)
+    await message.reply("live session offline - headless fallback answering "
+                        "(resumes this session's file; not the live terminal)")
+    await _spawn_and_reply(message, str(config.ROOT), "rohan-bot", resume, model,
+                           prompt=FALLBACK_MARK + message.content)
 
 ROUTER_BASE = "http://127.0.0.1:20128"
 QUOTA_FAIL = "quota fetch failed - check 9router dashboard or z.ai/model-api"
