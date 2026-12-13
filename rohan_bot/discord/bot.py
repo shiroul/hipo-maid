@@ -92,6 +92,7 @@ async def on_message(message: discord.Message):
             inbox.parent.mkdir(exist_ok=True)
             with open(inbox, "a", encoding="utf-8") as f:
                 f.write(f"MSG {datetime.datetime.now():%Y-%m-%d %H:%M} | {message.content[:1000]}\n")
+            await message.reply("delivered to the Hipomaid session - answer lands here")
         else:
             # watch session gone: resume the pinned session headlessly
             await agent_chat.relay_fallback(message)

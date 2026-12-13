@@ -63,6 +63,10 @@ A list at repo root (gitignored — machine-specific paths); copy
 - An owner message in a bound channel spawns `claude -p` with `cwd` = the bound
   path, resuming that directory's newest session (or fresh if none). One task at
   a time per channel; exchanges are logged to `.superpowers/chat_log.md`.
+- Open sessions in bound dirs stay current: a UserPromptSubmit hook
+  (`<bound-dir>/.claude/settings.json` → `tools/discord_context.py`) injects
+  that channel's recent chat_log tail into every prompt you type there. New
+  bindings copy that settings.json pattern (slug = the Discord channel name).
 
 ## Run
 

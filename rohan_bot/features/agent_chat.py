@@ -77,8 +77,9 @@ async def _spawn_and_reply(message: discord.Message, path, name, resume=None, mo
     while len(reply) > 0:  # Discord caps one message at 2000 chars
         await message.channel.send(reply[:1900])
         reply = reply[1900:].lstrip()
-    # ponytail: log for the live session to read at its next turn; upgrade path
-    # is a UserPromptSubmit hook that injects this tail automatically
+    # ponytail: log for the live session to read at its next turn; open
+    # sessions in bound dirs get the tail injected per prompt via the
+    # UserPromptSubmit hook (tools/discord_context.py)
     log = config.ROOT / ".superpowers" / "chat_log.md"
     log.parent.mkdir(exist_ok=True)
     with open(log, "a", encoding="utf-8") as f:
