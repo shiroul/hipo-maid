@@ -22,9 +22,9 @@ def pending(path: Path) -> bool:
 
 def main():
     max_hours = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
-    # run from a bound directory (or pass --root): watches THAT dir's inbox
+    # default: this script's repo; bound directories pass --root explicitly
     root = (Path(sys.argv[sys.argv.index("--root") + 1])
-            if "--root" in sys.argv else Path.cwd())
+            if "--root" in sys.argv else ROOT)
     INBOX = root / ".superpowers" / "chat_inbox.md"
     HEARTBEAT = root / ".superpowers" / "session_heartbeat"
     deadline = time.time() + max_hours * 3600
