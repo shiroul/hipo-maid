@@ -3,7 +3,8 @@
 Run `python tools/inbox_take.py` at each watch tick. Prints pending lines:
     MSG <ts> | <text>
 If a previous batch was taken but not finished (crash mid-turn), it is
-reprinted first so nothing is lost.
+merged with whatever landed since (oldest first) so nothing is lost and
+new messages are never starved behind an old batch.
 """
 from pathlib import Path
 
@@ -11,11 +12,24 @@ ROOT = Path(__file__).parent.parent
 INBOX = ROOT / ".superpowers" / "chat_inbox.md"
 WORK = ROOT / ".superpowers" / "chat_inbox.working"
 
-if WORK.exists():
-    print(WORK.read_text(encoding="utf-8"), end="")  # unfinished batch
-elif INBOX.exists():
-    text = INBOX.read_text(encoding="utf-8")
-    if text.strip():
-        WORK.write_text(text, encoding="utf-8")
-        INBOX.write_text("", encoding="utf-8")
+def take(inbox: Path, work: Path) -> str:
+    """Return pending text (unfinished batch + new lines, oldest first).
+    New lines are merged into the working batch; inbox is cleared."""
+    parts = []
+    if work.exists():
+        parts.append(work.read_text(encoding="utf-8"))
+    if inbox.exists():
+        inbox_text = inbox.read_text(encoding="utf-8")
+        if inbox_text.strip():
+            parts.append(inbox_text)
+            work.write_text("".join(parts), encoding="utf-8")
+            inbox.write_text("", encoding="utf-8")
+    return "".join(parts)
+
+def main():
+    text = take(INBOX, WORK)
+    if text:
         print(text, end="")
+
+if __name__ == "__main__":
+    main()

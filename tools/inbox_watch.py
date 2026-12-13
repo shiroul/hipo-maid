@@ -15,20 +15,37 @@ ROOT = Path(__file__).parent.parent
 INBOX = ROOT / ".superpowers" / "chat_inbox.md"
 HEARTBEAT = ROOT / ".superpowers" / "session_heartbeat"
 
-max_hours = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
-deadline = time.time() + max_hours * 3600
-baseline = INBOX.stat().st_size if INBOX.exists() else 0
+def pending(path: Path) -> bool:
+    """True when the inbox holds a message (not just the empty-string clear)."""
+    try:
+        return bool(path.read_text(encoding="utf-8").strip())
+    except OSError:
+        return False
 
-# newest jsonl = this session (definitionally newest at launch moment)
-sanitized = re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))  # Claude Code's own project layout
-newest = max((Path.home() / ".claude" / "projects" / sanitized).glob("*.jsonl"),
-             key=lambda p: p.stat().st_mtime, default=None)
-sid = newest.stem if newest else None
+def main():
+    max_hours = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
+    deadline = time.time() + max_hours * 3600
+    # newest jsonl = this session (definitionally newest at launch moment)
+    sanitized = re.sub(r"[^A-Za-z0-9]", "-", str(ROOT))  # Claude Code's project layout
+    newest = max((Path.home() / ".claude" / "projects" / sanitized).glob("*.jsonl"),
+                 key=lambda p: p.stat().st_mtime, default=None)
+    sid = newest.stem if newest else None
 
-while time.time() < deadline:
-    if sid:
-        HEARTBEAT.write_text(sid, encoding="utf-8")  # rewrite IS the heartbeat
-    size = INBOX.stat().st_size if INBOX.exists() else 0
-    if size > baseline:
-        sys.exit(0)  # new message waiting
-    time.sleep(2)
+    if pending(INBOX):
+        # baseline race: a message landed between the last drain and this
+        # relaunch - the size baseline would hide it forever. Fire now.
+        if sid:
+            HEARTBEAT.write_text(sid, encoding="utf-8")
+        sys.exit(0)
+
+    baseline = INBOX.stat().st_size if INBOX.exists() else 0
+    while time.time() < deadline:
+        if sid:
+            HEARTBEAT.write_text(sid, encoding="utf-8")  # rewrite IS the heartbeat
+        size = INBOX.stat().st_size if INBOX.exists() else 0
+        if size > baseline:
+            sys.exit(0)  # new message waiting
+        time.sleep(2)
+
+if __name__ == "__main__":
+    main()

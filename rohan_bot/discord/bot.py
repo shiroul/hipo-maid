@@ -71,8 +71,6 @@ def owner_only(interaction) -> bool:
 
 @bot.event
 async def on_message(message: discord.Message):
-    print(f"[relay] msg from {message.author}: channel={message.channel.id} "
-          f"(want {RELAY_CHANNEL_ID}) content_len={len(message.content)}")
     if message.author.bot:
         return
     if message.author.id != int(os.getenv("CHAT_ALLOWED_USER_ID", "0")):
