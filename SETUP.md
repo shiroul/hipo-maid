@@ -66,8 +66,9 @@ A list at repo root (gitignored — machine-specific paths); copy
 
 ## Run
 
-Hipomaid runs as a Windows scheduled task, detached from any terminal — it
-auto-starts at logon and survives closing every window:
+Hipomaid runs as a Windows scheduled task, fully hidden — no console window
+exists to open or close; it auto-starts at logon and survives closing every
+window:
 
 ```powershell
 Start-ScheduledTask Hipomaid     # start
@@ -76,9 +77,10 @@ Get-ScheduledTask Hipomaid       # state (Running = up)
 Get-Content .superpowers\hipomaid.log -Tail 5   # last log lines
 ```
 
-Logs land in `.superpowers\hipomaid.log`. The task was registered with
-`Register-ScheduledTask -TaskName Hipomaid` (logon trigger, action:
-`cmd /c .venv\Scripts\python.exe main.py >> .superpowers\hipomaid.log 2>&1`).
+Logs land in `.superpowers\hipomaid.log`. The task action is
+`wscript //B tools\hipomaid_hidden.vbs` — the VBS launches
+`cmd /c .venv\Scripts\python.exe main.py >> .superpowers\hipomaid.log 2>&1`
+with window style 0 (invisible). Logon trigger, run-as: current user.
 
 Manual run (temporary, blocks the terminal — stop the task first or you get two
 bots fighting over one Discord session):
