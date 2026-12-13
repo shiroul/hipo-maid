@@ -23,6 +23,7 @@ def take(inbox: Path, work: Path) -> str:
         inbox_text = inbox.read_text(encoding="utf-8")
         if inbox_text.strip():
             parts.append(inbox_text)
+            work.parent.mkdir(parents=True, exist_ok=True)
             work.write_text("".join(parts), encoding="utf-8")
             inbox.write_text("", encoding="utf-8")
     return "".join(parts)

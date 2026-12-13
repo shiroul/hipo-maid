@@ -38,9 +38,11 @@ def main():
         # baseline race: a message landed between the last drain and this
         # relaunch - the size baseline would hide it forever. Fire now.
         if sid:
+            HEARTBEAT.parent.mkdir(parents=True, exist_ok=True)
             HEARTBEAT.write_text(sid, encoding="utf-8")
         sys.exit(0)
 
+    HEARTBEAT.parent.mkdir(parents=True, exist_ok=True)
     baseline = INBOX.stat().st_size if INBOX.exists() else 0
     while time.time() < deadline:
         if sid:
