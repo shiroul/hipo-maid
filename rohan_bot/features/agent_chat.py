@@ -157,11 +157,16 @@ def parse_glm_usage(payload) -> str:
     lines = [f"plan: {plan}"] if plan else []
     for window, q in (payload.get("quotas") or {}).items():
         try:
-            lines.append(f"{window}: {q['used']}/{q['total']} used, "
-                         f"{q['remainingPercentage']}% left, "
-                         f"resets {q.get('resetAt', '?')[:16].replace('T', ' ')}Z")
-        except (KeyError, TypeError):
+            reset = datetime.datetime.fromisoformat(
+                str(q["resetAt"]).replace("Z", "+00:00"))
+            mins = max(0, int((reset - datetime.datetime.now(datetime.timezone.utc)
+                               ).total_seconds() // 60))
+            left = f"{mins // 60}h {mins % 60}m left"
+        except (KeyError, TypeError, ValueError):
             lines.append(f"{window}: {json.dumps(q)[:200]}")
+            continue
+        lines.append(f"{window}: {q['used']}/{q['total']} used, "
+                     f"{q['remainingPercentage']}% left, {left}")
     return ("\n".join(lines) if lines else json.dumps(payload))[:1500]
 
 @bot.tree.command(name="limit", description="GLM coding-plan quota (via 9router)")
