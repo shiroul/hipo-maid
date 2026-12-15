@@ -20,11 +20,21 @@ def pending(path: Path) -> bool:
     except OSError:
         return False
 
+def parse_args(args, default_root):
+    """(--root DIR, lone arg = hours) -> (root, max_hours). Order-free."""
+    root, max_hours = default_root, 1.0
+    i = 0
+    while i < len(args):
+        if args[i] == "--root":
+            root = Path(args[i + 1])
+            i += 2
+        else:
+            max_hours = float(args[i])
+            i += 1
+    return root, max_hours
+
 def main():
-    max_hours = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
-    # default: this script's repo; bound directories pass --root explicitly
-    root = (Path(sys.argv[sys.argv.index("--root") + 1])
-            if "--root" in sys.argv else ROOT)
+    root, max_hours = parse_args(sys.argv[1:], ROOT)
     INBOX = root / ".superpowers" / "chat_inbox.md"
     HEARTBEAT = root / ".superpowers" / "session_heartbeat"
     deadline = time.time() + max_hours * 3600

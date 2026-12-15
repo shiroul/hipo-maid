@@ -4,7 +4,17 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from tools.inbox_take import take
-from tools.inbox_watch import pending
+from tools.inbox_watch import parse_args, pending
+
+def test_parse_args_all_forms():
+    root = Path(r"C:\repo")
+    bound = Path(r"C:\gen")
+    # flag first, value not --prefixed (the double-crash regression)
+    assert parse_args(["--root", str(bound)], root) == (bound, 1.0)
+    # hours positional, order-free
+    assert parse_args(["0.5", "--root", str(bound)], root) == (bound, 0.5)
+    assert parse_args(["0.25"], root) == (root, 0.25)
+    assert parse_args([], root) == (root, 1.0)
 
 def test_pending(tmp_path):
     assert pending(tmp_path / "absent") is False
