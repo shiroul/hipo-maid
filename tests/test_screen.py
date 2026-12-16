@@ -56,3 +56,19 @@ def test_ingame_not_screensaver():
 def test_world_map_today_ring_visible():
     # worldmap_today.jpg: map open AND minimap ring visible — map must win, not IN_GAME
     assert screen.detect(load("worldmap_today.jpg")) == screen.ScreenState.WORLD_MAP
+
+def test_patch_dialog():
+    # fresh install: "Large download" Yes/No dialog
+    assert screen.detect(load("patch_dialog_d2.png")) == screen.ScreenState.PATCH_DIALOG
+
+def test_patch_dialog_device3_variant():
+    # second device, same dialog — anchor must carry both
+    assert screen.detect(load("patch_dialog_d3.png")) == screen.ScreenState.PATCH_DIALOG
+
+def test_patch_progress():
+    # "Checking files.../Updating files..." progress bar phase
+    assert screen.detect(load("patch_progress_d2.png")) == screen.ScreenState.PATCH_DOWNLOAD
+
+def test_patch_dialog_not_mistaken_for_progress():
+    # dialog also shows a progress bar; the title strip must decide first
+    assert screen.detect(load("patch_dialog_d2.png")) != screen.ScreenState.PATCH_DOWNLOAD

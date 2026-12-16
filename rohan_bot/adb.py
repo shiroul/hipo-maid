@@ -68,13 +68,18 @@ class Adb:
 
     def wake(self):
         """Keep screen on while plugged in. If asleep: wake + dismiss screensaver.
-        Never taps into the game world on an already-awake device."""
+        Dismiss a non-secure keyguard (fresh-setup phones sit locked; the game
+        would launch behind the lock screen). Never taps into the game world
+        on an already-awake, unlocked device."""
         _run(self._argv("shell", "svc", "power", "stayon", "usb"))
         power = _run(self._argv("shell", "dumpsys", "power")).decode(errors="replace")
         if "mWakefulness=Awake" not in power:
             _run(self._argv("shell", "input", "keyevent", "224"))  # WAKEUP
             time.sleep(1.0)  # let the screen come up before dismissing
             _run(self._argv("shell", "input", "tap", "720", "360"))  # 'tap to return'
+        policy = _run(self._argv("shell", "dumpsys", "window", "policy")).decode(errors="replace")
+        if "showing=true" in policy:
+            _run(self._argv("shell", "input", "keyevent", "82"))  # MENU dismisses non-secure lock
 
     def screencap(self):
         raw = _run(self._argv("exec-out", "screencap", "-p"))

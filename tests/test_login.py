@@ -84,6 +84,28 @@ def test_screensaver_dismissed_mid_flow():
     assert r.ok
     assert ("tap", 720, 360) in dev.actions
 
+def test_patch_dialog_taps_yes_once_then_waits():
+    # fresh install: large-download dialog (Yes once), then wait out the download
+    dev = FakeDev()
+    d = seq(screen.ScreenState.PATCH_DIALOG, screen.ScreenState.PATCH_DOWNLOAD,
+            screen.ScreenState.PATCH_DOWNLOAD, screen.ScreenState.LOGIN_FORM,
+            screen.ScreenState.SERVER_SELECT, screen.ScreenState.CHAR_SELECT,
+            screen.ScreenState.LOADING, screen.ScreenState.IN_GAME)
+    r = login.run(dev, "u", "p", detect=d, poll_delay=0.01)
+    assert r.ok
+    assert dev.actions.count(("tap", *login.POS_PATCH_YES)) == 1
+
+def test_patch_download_extends_deadline():
+    # a 783 MB download dwarfs the 90s login timeout; entering the download
+    # phase must extend the deadline or login fails mid-download
+    dev = FakeDev()
+    d = seq(screen.ScreenState.PATCH_DIALOG, screen.ScreenState.PATCH_DOWNLOAD,
+            screen.ScreenState.PATCH_DOWNLOAD, screen.ScreenState.PATCH_DOWNLOAD,
+            screen.ScreenState.IN_GAME)
+    r = login.run(dev, "u", "p", detect=d, timeout=1.0, download_timeout=2.0,
+                  poll_delay=0.4)
+    assert r.ok
+
 def test_stuck_on_form_fails_after_retype_guard():
     dev = FakeDev()
     d = seq(screen.ScreenState.LOGIN_FORM, screen.ScreenState.LOGIN_FORM,

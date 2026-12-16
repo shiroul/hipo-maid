@@ -19,6 +19,8 @@ class ScreenState(Enum):
     IN_GAME = 7
     WORLD_MAP = 8
     SCREEN_SAVER = 9
+    PATCH_DIALOG = 10
+    PATCH_DOWNLOAD = 11
 
 _ANCHOR_FILES = {
     ScreenState.LOGIN_FORM: "login_form.png",
@@ -29,6 +31,8 @@ _ANCHOR_FILES = {
     ScreenState.IN_GAME: "ingame.png",
     ScreenState.WORLD_MAP: "world_map.png",
     ScreenState.SCREEN_SAVER: "screensaver.png",
+    ScreenState.PATCH_DIALOG: "patch_dialog.png",
+    ScreenState.PATCH_DOWNLOAD: "patch_progress.png",
 }
 
 def load_anchors():
@@ -57,9 +61,16 @@ def detect(img, anchors=None):
         if cv2.matchTemplate(gray, wmap, cv2.TM_CCOEFF_NORMED).max() >= THRESHOLD:
             return ScreenState.WORLD_MAP
 
+    # PATCH_DIALOG before PATCH_DOWNLOAD: the dialog itself shows a progress
+    # bar, so the "Large download" title strip must decide first.
+    dlg = anchors.get(ScreenState.PATCH_DIALOG)
+    if dlg is not None and gray.shape[0] >= dlg.shape[0] and gray.shape[1] >= dlg.shape[1]:
+        if cv2.matchTemplate(gray, dlg, cv2.TM_CCOEFF_NORMED).max() >= THRESHOLD:
+            return ScreenState.PATCH_DIALOG
+
     best_state, best_score = ScreenState.UNKNOWN, 0.0
     for state, tmpl in anchors.items():
-        if state == ScreenState.SCREEN_SAVER:
+        if state in (ScreenState.SCREEN_SAVER, ScreenState.PATCH_DIALOG):
             continue
         if tmpl is None or gray.shape[0] < tmpl.shape[0] or gray.shape[1] < tmpl.shape[1]:
             continue

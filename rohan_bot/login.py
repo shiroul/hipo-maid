@@ -13,19 +13,33 @@ POS_GOOGLE_NEVER = (1238, 641)  # from gp_2915.jpg; plan's (1370,280) was a mosa
 POS_SERVER_CONFIRM = (646, 658)
 POS_CHAR_START = (1163, 638)
 POS_CENTER = (720, 360)  # screensaver overlay consumes this tap; harmless there
+POS_PATCH_YES = (1339, 636)  # fresh-install "Large download" dialog, Yes button
 
-def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=90.0):
-    """Drive the game from any state to in-game. Returns LoginResult."""
-    start = time.monotonic()
+def run(dev, username, password, detect=screen.detect, poll_delay=0.5, timeout=90.0,
+        download_timeout=1800.0):
+    """Drive the game from any state to in-game. Returns LoginResult.
+
+    A fresh install asks to download game data (~800 MB); entering that phase
+    extends the deadline by download_timeout (default 30 min)."""
+    deadline = time.monotonic() + timeout
     typed = False
     login_retried = False
+    download_window = False
     tapped_state = None  # tap once per state entry; slow transitions otherwise
     state = screen.ScreenState.UNKNOWN
-    while time.monotonic() - start < timeout:
+    while time.monotonic() < deadline:
         state = detect(dev.screencap())
         if state == screen.ScreenState.IN_GAME:
             return LoginResult(True, state, "in game")
-        if state == screen.ScreenState.LOGIN_FORM:
+        if state == screen.ScreenState.PATCH_DIALOG:
+            if tapped_state != state:
+                dev.tap(*POS_PATCH_YES)
+                tapped_state = state
+        elif state == screen.ScreenState.PATCH_DOWNLOAD:
+            if not download_window:
+                deadline = max(deadline, time.monotonic() + download_timeout)
+                download_window = True
+        elif state == screen.ScreenState.LOGIN_FORM:
             if not typed:
                 dev.tap(*POS_ID_FIELD)
                 dev.text(username)

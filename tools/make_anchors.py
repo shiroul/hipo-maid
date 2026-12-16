@@ -20,6 +20,8 @@ CROPS = {
     "ig_312.jpg": (1295, 15, 1415, 60, "ingame.png"),  # opaque minimap ring top arc; side buttons shifted between sessions
     "map_open.jpg": (430, 30, 1170, 65, "world_map.png"),  # fixtures dir; "World Map" title strip, above bubble zone
     "screensaver.jpg": (420, 395, 700, 430, "screensaver.png"),  # fixtures dir; overlay text, position fixed
+    "patch_dialog_d2.png": (55, 325, 420, 395, "patch_dialog.png"),  # fixtures dir; "Large download" title strip
+    "patch_progress_d2.png": (60, 600, 1100, 645, "patch_progress.png"),  # fixtures dir; bare progress bar (label text changes)
 }
 
 def main():

@@ -111,6 +111,32 @@ def test_wake_does_not_tap_when_screen_on(monkeypatch):
     assert not any("keyevent" in c for c in calls), "no keyevent when already awake"
     assert not any("tap" in " ".join(c) for c in calls), "no blind tap into the game world"
 
+def make_policy_seer(monkeypatch, wakefulness, policy):
+    calls = []
+    def _run(argv, **kw):
+        calls.append(argv)
+        if "policy" in argv:
+            out = policy.encode()
+        elif "power" in argv:
+            out = b"mWakefulness=%s" % wakefulness.encode()
+        else:
+            out = b""
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr=b"")
+    monkeypatch.setattr(adb.subprocess, "run", _run)
+    return calls
+
+def test_wake_dismisses_nonsecure_keyguard(monkeypatch):
+    # fresh-setup phones sit on a (non-secure) lock screen; the game launches
+    # behind it and every screencap shows the clock
+    calls = make_policy_seer(monkeypatch, "Awake", "  showing=true\n")
+    adb.Adb("SER1").wake()
+    assert ["adb", "-s", "SER1", "shell", "input", "keyevent", "82"] in calls
+
+def test_wake_skips_keyguard_dismiss_when_unlocked(monkeypatch):
+    calls = make_policy_seer(monkeypatch, "Awake", "  showing=false\n")
+    adb.Adb("SER1").wake()
+    assert not any("keyevent" in c for c in calls)
+
 def test_missing_adb_binary_raises_adberror(monkeypatch):
     def _run(argv, **kw):
         raise FileNotFoundError(2, "adb not found")
